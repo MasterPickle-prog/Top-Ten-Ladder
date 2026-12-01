@@ -476,16 +476,14 @@ def daily_finished():
     return current_player()["game"]["status"] != "playing"
 
 
-def active_mode():
-    mode = session.get("mode", "daily")
-    if mode == "free" and not daily_finished():
-        mode = "daily"
-    session["mode"] = mode
-    return mode
+def active_mode(show_daily_result=False):
+    if show_daily_result or not daily_finished():
+        return "daily"
+    return "free"
 
 
-def current_game():
-    mode = active_mode()
+def current_game(show_daily_result=False):
+    mode = active_mode(show_daily_result)
     if mode == "free":
         free = get_free()
         return mode, free["game"], free
@@ -496,8 +494,8 @@ def date_label(day):
     return day.strftime("%B") + " " + str(day.day) + ", " + str(day.year)
 
 
-def public_state():
-    mode, game, free = current_game()
+def public_state(show_daily_result=False):
+    mode, game, free = current_game(show_daily_result)
     category = CATEGORIES[game["category_id"]]
     status = game["status"]
 
@@ -540,7 +538,6 @@ def public_state():
             "seconds_left": seconds_until_midnight(),
         },
         "free": {
-            "unlocked": done,
             "round": saved_free.get("rounds", 0),
             "wins": saved_free.get("wins", 0),
         },
@@ -565,22 +562,6 @@ def api_state():
     payload = public_state()
     session.modified = True
     return jsonify(payload)
-
-
-@app.post("/api/mode")
-def api_mode():
-    session.permanent = True
-    payload = request.get_json(silent=True) or {}
-    wanted = payload.get("mode")
-    if wanted not in ("daily", "free"):
-        return jsonify(result="invalid", message="Unknown mode.", state=public_state()), 400
-    if wanted == "free" and not daily_finished():
-        session["mode"] = "daily"
-        return jsonify(result="locked", message="Finish today's daily puzzle to unlock Free Play.", state=public_state()), 403
-    session["mode"] = wanted
-    result = jsonify(result="mode", message="", state=public_state())
-    session.modified = True
-    return result
 
 
 @app.post("/api/guess")
@@ -644,7 +625,7 @@ def api_guess():
     if mode == "daily":
         save_player(current_player())
     session.modified = True
-    return jsonify(result=result, message=message, state=public_state())
+    return jsonify(result=result, message=message, state=public_state(show_daily_result=(mode == "daily")))
 
 
 @app.post("/api/next")
