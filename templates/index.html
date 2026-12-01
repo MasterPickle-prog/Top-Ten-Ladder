@@ -65,17 +65,15 @@
     border-bottom-color: var(--chalk);
     margin-bottom: -1.5px;
     color: var(--dim);
-    cursor: pointer;
+    cursor: default;
   }
-  .tab:hover:not(.active):not(.locked) { color: var(--chalk); border-color: var(--chalk); }
   .tab.active {
     background: var(--sheet);
     border-color: var(--chalk);
     border-bottom-color: var(--sheet);
     color: var(--chalk);
   }
-  .tab.locked { border-style: dashed; border-bottom-style: solid; cursor: not-allowed; }
-  .tab:focus-visible, .btn:focus-visible { outline: 2px dashed var(--chalk); outline-offset: 3px; }
+  .btn:focus-visible { outline: 2px dashed var(--chalk); outline-offset: 3px; }
 
   .sheet {
     position: relative;
@@ -381,8 +379,7 @@
   <h1>top-10 ladder</h1>
 
   <nav class="tabs">
-    <button type="button" class="tab" id="tab-daily" data-mode="daily">daily</button>
-    <button type="button" class="tab" id="tab-free" data-mode="free">free play</button>
+    <div class="tab active" id="mode-tag">daily</div>
   </nav>
 
   <main class="sheet" id="card">
@@ -439,7 +436,7 @@
       <li>Each of the 10 rows is a rank. Type an answer into any row, then press guess.</li>
       <li>Green means the right answer in the right spot, and it locks. Yellow means it belongs in the top 10 but in a different spot. Grey means it is not in the top 10.</li>
       <li>Every guess that doesn't finish the ladder costs one life. You have five.</li>
-      <li>Solve the daily to earn 1 point plus your current streak. Missing the daily resets your streak. Free play opens once you have finished the daily.</li>
+      <li>Solve the daily to earn 1 point plus your current streak. Missing the daily resets your streak. When you finish the daily you move on to free play, and the next daily arrives tomorrow.</li>
     </ul>
   </details>
 
@@ -457,8 +454,6 @@
   const message = document.getElementById("message");
   const banner = document.getElementById("banner");
   const nextBtn = document.getElementById("next");
-  const tabDaily = document.getElementById("tab-daily");
-  const tabFree = document.getElementById("tab-free");
   const countdownRow = document.getElementById("countdown-row");
   const countdownEl = document.getElementById("countdown");
   let busy = false;
@@ -642,12 +637,8 @@
     previousMarks = slots.map((s) => s.mark);
   }
 
-  function renderTabs(state) {
-    tabDaily.textContent = "daily #" + state.daily.number;
-    tabDaily.classList.toggle("active", state.mode === "daily");
-    tabFree.textContent = state.free.unlocked ? "free play" : "free play (locked)";
-    tabFree.classList.toggle("active", state.mode === "free");
-    tabFree.classList.toggle("locked", !state.free.unlocked);
+  function renderModeTag(state) {
+    document.getElementById("mode-tag").textContent = state.mode === "daily" ? "daily #" + state.daily.number : "free play";
   }
 
   function makeCell(label, value) {
@@ -666,12 +657,16 @@
       makeCell("best streak", state.stats.best_streak)
     );
     const hint = document.getElementById("hint");
-    if (state.daily.done) {
-      hint.hidden = true;
-    } else {
+    hint.dataset.countdown = "";
+    if (!state.daily.done) {
       const gain = state.stats.next_award;
       hint.textContent = "win today's daily for +" + gain + (gain === 1 ? " point" : " points");
       hint.hidden = false;
+    } else if (state.mode === "free") {
+      hint.dataset.countdown = "1";
+      hint.hidden = false;
+    } else {
+      hint.hidden = true;
     }
   }
 
@@ -789,7 +784,7 @@
     const playing = state.status === "playing";
     currentMode = state.mode;
     document.getElementById("title").textContent = state.title;
-    renderTabs(state);
+    renderModeTag(state);
     renderScore(state);
     renderLives(state.lives);
     renderLadder(state.slots, playing, animate);
@@ -813,6 +808,8 @@
     if (countdownEnd === null) return;
     const remaining = Math.max(0, Math.round((countdownEnd - Date.now()) / 1000));
     countdownEl.textContent = formatClock(remaining);
+    const hintEl = document.getElementById("hint");
+    if (hintEl.dataset.countdown === "1") hintEl.textContent = "next daily in " + formatClock(remaining);
     if (remaining === 0) {
       countdownEnd = null;
       api("/api/state").then((state) => {
@@ -857,20 +854,13 @@
     }
   }
 
-  async function switchMode(mode) {
-    if (busy || mode === currentMode) return;
-    const data = await api("/api/mode", { mode });
-    renderState(data.state, false);
-    setMessage(data.result === "locked" ? data.message : "", data.result === "locked" ? "locked" : "");
-  }
-
-  tabDaily.addEventListener("click", () => switchMode("daily"));
-  tabFree.addEventListener("click", () => switchMode("free"));
   submitBtn.addEventListener("click", submitGuess);
 
   nextBtn.addEventListener("click", async () => {
     if (currentMode === "daily") {
-      await switchMode("free");
+      const state = await api("/api/state");
+      renderState(state, false);
+      setMessage("", "");
       return;
     }
     const data = await api("/api/next", {});
