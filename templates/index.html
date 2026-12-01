@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#150c27">
+<title>top-10 ladder</title>
+<meta name="description" content="A daily ranking puzzle. Fill in all 10 spots of a Top-10 list in the right order before you run out of lives.">
+<meta property="og:title" content="top-10 ladder">
+<meta property="og:description" content="A daily ranking puzzle. Fill in all 10 spots of a Top-10 list in the right order.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23150c27'/%3E%3Cpath d='M10 4v24M22 4v24' stroke='%23e4dcf2' stroke-width='2.5' fill='none'/%3E%3Cpath d='M10 9h12M10 15h12M10 21h12' stroke='%2362c785' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #150c27;
+    --sheet: #1d1236;
+    --cell: #120a21;
+    --chalk: #e4dcf2;
+    --dim: rgba(228, 220, 242, 0.6);
+    --faint: rgba(228, 220, 242, 0.22);
+    --navy: #1a0f2e;
+    --leaf: #62c785;
+    --gold: #f4cc4d;
+    --slate: #b4aebf;
+    --coral: #ff8c7a;
+    --line: 1.5px solid var(--chalk);
+    --font: "Syne Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { font-synthesis: none; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 30px 16px 64px;
+    background-color: var(--blue);
+    background-image:
+      linear-gradient(rgba(228, 220, 242, 0.16) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(228, 220, 242, 0.16) 1px, transparent 1px),
+      linear-gradient(rgba(228, 220, 242, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(228, 220, 242, 0.06) 1px, transparent 1px);
+    background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+    color: var(--chalk);
+    font-family: var(--font);
+    font-weight: 400;
+    line-height: 1.4;
+  }
+  button, input { font-family: inherit; font-weight: 400; color: inherit; }
+  h1, h2, p { font-weight: 400; margin: 0; }
+  .wrap { width: 100%; max-width: 680px; }
+
+  h1 { font-size: 2rem; letter-spacing: -0.04em; line-height: 1; margin-bottom: 22px; }
+
+  .tabs { display: flex; gap: 6px; padding-left: 14px; position: relative; z-index: 1; }
+  .tab {
+    padding: 10px 16px 9px;
+    font-size: 0.85rem;
+    background: transparent;
+    border: var(--line);
+    border-color: var(--dim);
+    border-bottom-color: var(--chalk);
+    margin-bottom: -1.5px;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .tab:hover:not(.active):not(.locked) { color: var(--chalk); border-color: var(--chalk); }
+  .tab.active {
+    background: var(--sheet);
+    border-color: var(--chalk);
+    border-bottom-color: var(--sheet);
+    color: var(--chalk);
+  }
+  .tab.locked { border-style: dashed; border-bottom-style: solid; cursor: not-allowed; }
+  .tab:focus-visible, .btn:focus-visible { outline: 2px dashed var(--chalk); outline-offset: 3px; }
+
+  .sheet {
+    position: relative;
+    background: var(--sheet);
+    border: var(--line);
+    transition: border-color 0.4s;
+  }
+  .sheet::before {
+    content: "";
+    position: absolute;
+    inset: -10px;
+    pointer-events: none;
+    background:
+      linear-gradient(var(--dim), var(--dim)) top left / 16px 1px no-repeat,
+      linear-gradient(var(--dim), var(--dim)) top left / 1px 16px no-repeat,
+      linear-gradient(var(--dim), var(--dim)) top right / 16px 1px no-repeat,
+      linear-gradient(var(--dim), var(--dim)) top right / 1px 16px no-repeat,
+      linear-gradient(var(--dim), var(--dim)) bottom left / 16px 1px no-repeat,
+      linear-gradient(var(--dim), var(--dim)) bottom left / 1px 16px no-repeat,
+      linear-gradient(var(--dim), var(--dim)) bottom right / 16px 1px no-repeat,
+      linear-gradient(var(--dim), var(--dim)) bottom right / 1px 16px no-repeat;
+  }
+  .sheet.won { border-color: var(--leaf); }
+  .sheet.lost { border-color: var(--coral); }
+  .sheet.shake { animation: shake 0.45s; }
+  .body { padding: 22px 22px 24px; }
+
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+  #title { font-size: 1.1rem; line-height: 1.45; letter-spacing: -0.015em; max-width: 30ch; }
+  .lives { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; color: var(--dim); white-space: nowrap; padding-top: 3px; }
+  .pips { display: flex; gap: 5px; }
+  .pip { width: 13px; height: 13px; border: var(--line); background: var(--chalk); }
+  .pip.lost {
+    border-color: var(--dim);
+    background: linear-gradient(to top right, transparent calc(50% - 1px), var(--dim) calc(50% - 1px), var(--dim) calc(50% + 1px), transparent calc(50% + 1px));
+    animation: pip-out 0.45s;
+  }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 18px; font-size: 0.74rem; color: var(--dim); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend i { width: 12px; height: 12px; display: inline-block; border: 1px solid var(--chalk); }
+  .legend .g { background: var(--leaf); }
+  .legend .y { background: var(--gold); }
+  .legend .n { background: var(--slate); }
+
+  ol#ladder {
+    list-style: none;
+    margin: 0 0 20px;
+    padding: 0;
+    border: 3px solid var(--chalk);
+    perspective: 900px;
+    background: var(--cell);
+  }
+  .slot {
+    --mark-bg: var(--cell);
+    --mark-fg: var(--chalk);
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    min-height: 62px;
+    background: var(--mark-bg);
+    color: var(--mark-fg);
+    border-top: var(--line);
+  }
+  .slot:first-child { border-top: 0; }
+  .slot:focus-within { box-shadow: inset 0 0 0 3px var(--chalk); }
+  .slot.yellow:focus-within, .slot.grey:focus-within { box-shadow: inset 0 0 0 3px var(--navy); }
+  .slot.green { --mark-bg: var(--leaf); --mark-fg: var(--navy); }
+  .slot.yellow { --mark-bg: var(--gold); --mark-fg: var(--navy); }
+  .slot.grey { --mark-bg: var(--slate); --mark-fg: var(--navy); }
+  .slot.missed {
+    --mark-fg: var(--coral);
+    background-image: repeating-linear-gradient(135deg, rgba(255, 140, 122, 0.16) 0 6px, transparent 6px 12px);
+    animation: settle 0.5s both;
+  }
+  .slot.flip { animation: flip 0.6s backwards; }
+  .rank {
+    display: grid;
+    place-items: center;
+    font-size: 1.25rem;
+    letter-spacing: -0.05em;
+    background: var(--sheet);
+    color: var(--chalk);
+    border-right: var(--line);
+  }
+  .field { padding: 7px 16px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .field input {
+    width: 100%;
+    padding: 6px 0;
+    font-size: 1rem;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px dashed var(--faint);
+    outline: 0;
+    color: inherit;
+  }
+  .field input::placeholder { color: var(--faint); }
+  .field input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; border-bottom-color: transparent; }
+  .slot.green .field input, .slot.yellow .field input, .slot.grey .field input { border-bottom-color: transparent; }
+  .detail { font-size: 0.72rem; opacity: 0.82; padding-bottom: 3px; }
+
+  .actions { display: flex; gap: 12px; }
+  .btn {
+    padding: 14px 24px;
+    font-size: 0.95rem;
+    background: var(--chalk);
+    color: var(--navy);
+    border: var(--line);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn:hover { background: var(--sheet); color: var(--chalk); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; background: var(--chalk); color: var(--navy); transform: none; }
+  .btn.primary { flex: 1; }
+  .btn.secondary { background: transparent; color: var(--chalk); border-color: var(--dim); }
+  .btn.secondary:hover { background: var(--chalk); color: var(--navy); border-color: var(--chalk); }
+
+  #message { min-height: 1.5em; margin-top: 14px; font-size: 0.85rem; color: var(--dim); }
+  #message.graded { color: var(--gold); }
+  #message.won { color: var(--leaf); }
+  #message.lost, #message.empty, #message.locked { color: var(--coral); }
+
+  #banner { display: none; margin-top: 20px; padding-top: 18px; border-top: 1.5px dashed var(--dim); animation: settle 0.5s both; }
+  #banner.show { display: block; }
+  #banner h2 { font-size: 1.5rem; letter-spacing: -0.03em; margin-bottom: 8px; }
+  #banner.won h2 { color: var(--leaf); }
+  #banner.lost h2 { color: var(--coral); }
+  #banner p { font-size: 0.85rem; color: var(--dim); margin-bottom: 14px; max-width: 52ch; }
+  #countdown-row { display: flex; align-items: baseline; gap: 10px; }
+  #countdown { font-size: 1.6rem; color: var(--chalk); font-variant-numeric: tabular-nums; }
+
+  #chart-wrap { margin: 2px 0 20px; }
+  .chart-title { font-size: 0.78rem; color: var(--dim); margin-bottom: 8px; }
+  .chart { display: grid; grid-template-columns: repeat(6, 1fr); max-width: 460px; }
+  .bar-col { display: flex; flex-direction: column; padding: 0 6px; min-width: 0; }
+  .bar-area { height: 150px; display: flex; align-items: flex-end; justify-content: center; border-bottom: var(--line); padding-top: 24px; }
+  .bar {
+    position: relative;
+    width: 100%;
+    max-width: 44px;
+    height: var(--h);
+    background: rgba(228, 220, 242, 0.3);
+  }
+  .bar.mine { background: var(--leaf); }
+  .bar.mine.fail { background: var(--coral); }
+  .bar-count { position: absolute; bottom: 100%; left: -10px; right: -10px; padding-bottom: 5px; text-align: center; font-size: 0.78rem; color: var(--chalk); opacity: 0; }
+  .bar-label { margin-top: 7px; text-align: center; font-size: 0.78rem; color: var(--dim); padding-bottom: 3px; border-bottom: 2px solid transparent; }
+  .bar-label.mine { color: var(--chalk); border-bottom-color: var(--leaf); }
+  .bar-label.mine.fail { border-bottom-color: var(--coral); }
+  .chart:not(.rise) .bar { height: 0; }
+  .chart.rise .bar { animation: bar-rise 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) calc(var(--c) * 0.09s) backwards; }
+  .chart.rise .bar-count { animation: fx-fade 0.4s ease calc(var(--c) * 0.09s + 0.6s) forwards; }
+  .axis-note { margin-top: 6px; font-size: 0.72rem; color: var(--dim); max-width: 460px; text-align: center; }
+  #banner #chart-caption { margin: 12px 0 0; font-size: 0.9rem; color: var(--chalk); max-width: none; }
+  .banner-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .rules { margin-top: 26px; font-size: 0.82rem; color: var(--dim); }
+  .rules summary { cursor: pointer; width: max-content; padding: 4px 0; color: var(--chalk); }
+  .rules summary:focus-visible { outline: 2px dashed var(--chalk); outline-offset: 3px; }
+  .rules ul { margin: 10px 0 0; padding-left: 1.2em; max-width: 60ch; }
+  .rules li { margin-bottom: 8px; }
+  noscript p { margin-top: 16px; color: var(--coral); }
+  .block { border-top: var(--line); }
+  .cells { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .cell { padding: 12px 16px 13px; border-right: var(--line); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .cell:last-child { border-right: 0; }
+  .cell-label { font-size: 0.7rem; color: var(--dim); }
+  .cell-value { font-size: 1.55rem; letter-spacing: -0.04em; line-height: 1.1; }
+  .hint { padding: 9px 16px 11px; border-top: 1px dashed var(--dim); font-size: 0.78rem; color: var(--gold); }
+  .hint[hidden] { display: none; }
+
+  .fx {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(14, 7, 28, 0.95);
+    pointer-events: none;
+    animation: fx-life 7s linear both;
+  }
+  .fx-stage { position: relative; display: grid; place-items: center; }
+  .fx-stage > * { grid-area: 1 / 1; }
+  .fx-svg { height: min(66vh, 540px); width: auto; aspect-ratio: 240 / 400; overflow: visible; animation: fx-recede 0.6s ease 3.7s forwards; }
+  .fx-title {
+    width: max-content;
+    text-align: center;
+    font-size: clamp(2.2rem, 11vw, 4.6rem);
+    line-height: 1;
+    letter-spacing: -0.05em;
+    color: var(--leaf);
+  }
+  .fx-line { display: block; white-space: nowrap; }
+  .fx-letter { display: inline-block; animation: fx-letter 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) calc(3.75s + var(--n) * 0.04s) backwards; }
+  .fx-rule { display: block; height: 3px; margin-top: 16px; background: var(--leaf); transform-origin: left center; animation: fx-rule 0.5s cubic-bezier(0.6, 0, 0.2, 1) 4.75s backwards; }
+  .fx-rail { stroke: var(--chalk); stroke-width: 4; stroke-dasharray: 1; animation: fx-draw 1s cubic-bezier(0.3, 0.7, 0.2, 1) 0.2s backwards; }
+  .fx-rung {
+    stroke: var(--chalk);
+    stroke-width: 9;
+    stroke-dasharray: 1;
+    animation:
+      fx-draw 0.32s ease-out calc(1s + var(--i) * 0.14s) backwards,
+      fx-green 0.25s ease calc(1.35s + var(--i) * 0.14s) forwards;
+  }
+  .fx-label { fill: var(--chalk); font-family: var(--font); font-size: 12px; animation: fx-fade 0.3s ease calc(1.05s + var(--i) * 0.14s) backwards; }
+  .fx-dim { stroke: var(--dim); stroke-width: 1; fill: none; animation: fx-fade 0.6s ease 2.4s backwards; }
+  .fx-dim-text { fill: var(--dim); stroke: none; font-family: var(--font); font-size: 11px; animation: fx-fade 0.6s ease 2.4s backwards; }
+  .fx-climber { fill: var(--chalk); animation: fx-climb 1s cubic-bezier(0.55, 0, 0.3, 1) 2.75s both; }
+  .fx-caption { font-size: 1rem; color: var(--chalk); animation: fx-fade 0.5s ease 4.9s backwards; }
+
+  @keyframes flip {
+    0% { transform: rotateX(0); background: var(--cell); color: var(--chalk); }
+    45% { transform: rotateX(90deg); background: var(--cell); color: var(--chalk); }
+    55% { transform: rotateX(90deg); background: var(--mark-bg); color: var(--mark-fg); }
+    100% { transform: rotateX(0); background: var(--mark-bg); color: var(--mark-fg); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); }
+    40% { transform: translateX(7px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  @keyframes pip-out {
+    from { transform: scale(1.6) rotate(14deg); }
+    to { transform: scale(1) rotate(0); }
+  }
+  @keyframes settle {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fx-life {
+    0% { opacity: 0; }
+    4% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes fx-life-reduced {
+    0% { opacity: 0; }
+    15% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes fx-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes fx-green {
+    to { stroke: var(--leaf); }
+  }
+  @keyframes bar-rise {
+    from { height: 0; }
+    to { height: var(--h); }
+  }
+  @keyframes fx-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fx-recede {
+    to { opacity: 0.14; }
+  }
+  @keyframes fx-letter {
+    from { opacity: 0; transform: translateY(0.5em) scale(0.7); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes fx-rule {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes fx-climb {
+    0% { transform: translateY(0); opacity: 0; }
+    10% { opacity: 1; }
+    100% { transform: translateY(-360px); opacity: 1; }
+  }
+
+  @media (max-width: 560px) {
+    body { padding: 22px 12px 48px; }
+    .body { padding: 18px 14px 20px; }
+    .top { flex-direction: column; gap: 10px; }
+    .slot { grid-template-columns: 44px 1fr; }
+    .field { padding: 7px 12px; }
+    .cells { grid-template-columns: repeat(2, 1fr); }
+    .cell:nth-child(2) { border-right: 0; }
+    .cell:nth-child(n + 3) { border-top: var(--line); }
+    .tab { padding: 9px 11px 8px; font-size: 0.78rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slot.flip, .sheet.shake, .pip.lost { animation: none; }
+    .fx { animation: fx-life-reduced 1.8s linear both; }
+    .fx * { animation: none !important; }
+    .fx-rung { stroke: var(--leaf); }
+    .fx-climber { display: none; }
+    .fx-svg { opacity: 0.14; }
+    .chart .bar { height: var(--h) !important; animation: none !important; }
+    .chart .bar-count { opacity: 1 !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>top-10 ladder</h1>
+
+  <nav class="tabs">
+    <button type="button" class="tab" id="tab-daily" data-mode="daily">daily</button>
+    <button type="button" class="tab" id="tab-free" data-mode="free">free play</button>
+  </nav>
+
+  <main class="sheet" id="card">
+    <div class="body">
+      <div class="top">
+        <h2 id="title">loading…</h2>
+        <div class="lives">
+          <span>lives</span>
+          <div class="pips" id="lives" role="img" aria-label="Lives remaining"></div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><i class="g"></i>right answer, right spot</span>
+        <span><i class="y"></i>in the top 10, wrong spot</span>
+        <span><i class="n"></i>not in the top 10</span>
+      </div>
+
+      <ol id="ladder"></ol>
+
+      <div class="actions">
+        <button type="button" id="submit" class="btn primary">guess</button>
+        <button type="button" id="skip" class="btn secondary" hidden>skip category</button>
+      </div>
+
+      <div id="message"></div>
+
+      <div id="banner">
+        <h2 id="banner-title"></h2>
+        <p id="banner-text"></p>
+        <div id="chart-wrap" hidden>
+          <p class="chart-title">how everyone did on today's daily</p>
+          <div class="chart" id="chart"></div>
+          <p class="axis-note">guesses it took to build the ladder</p>
+          <p id="chart-caption"></p>
+        </div>
+        <p id="countdown-row">next daily in <span id="countdown">--:--:--</span></p>
+        <div class="banner-actions">
+          <button type="button" id="next" class="btn">play next category</button>
+          <button type="button" id="share" class="btn secondary" hidden>copy result</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="block">
+      <div class="cells" id="cells"></div>
+      <p class="hint" id="hint" hidden></p>
+    </section>
+  </main>
+
+  <details class="rules">
+    <summary>how to play</summary>
+    <ul>
+      <li>Each of the 10 rows is a rank. Type an answer into any row, then press guess.</li>
+      <li>Green means the right answer in the right spot, and it locks. Yellow means it belongs in the top 10 but in a different spot. Grey means it is not in the top 10.</li>
+      <li>Every guess that doesn't finish the ladder costs one life. You have five.</li>
+      <li>Solve the daily to earn 1 point plus your current streak. Missing the daily resets your streak. Free play opens once you have finished the daily.</li>
+    </ul>
+  </details>
+
+  <noscript><p>This game needs JavaScript to run.</p></noscript>
+</div>
+
+<script>
+  const MAX_LIVES = {{ max_lives }};
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const card = document.getElementById("card");
+  const ladder = document.getElementById("ladder");
+  const submitBtn = document.getElementById("submit");
+  const skipBtn = document.getElementById("skip");
+  const shareBtn = document.getElementById("share");
+  const message = document.getElementById("message");
+  const banner = document.getElementById("banner");
+  const nextBtn = document.getElementById("next");
+  const tabDaily = document.getElementById("tab-daily");
+  const tabFree = document.getElementById("tab-free");
+  const countdownRow = document.getElementById("countdown-row");
+  const countdownEl = document.getElementById("countdown");
+  let busy = false;
+  let previousMarks = [];
+  let currentMode = "daily";
+  let countdownEnd = null;
+  let ladderTimer = null;
+  let lastState = null;
+  let fxBusy = false;
+  let chartObserver = null;
+
+  async function api(path, body) {
+    const options = { headers: { "Content-Type": "application/json" } };
+    if (body !== undefined) {
+      options.method = "POST";
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    return response.json();
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function svgEl(tag, attrs, className) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const key in attrs) node.setAttribute(key, attrs[key]);
+    if (className) node.setAttribute("class", className);
+    return node;
+  }
+
+  function currentInputs() {
+    return Array.from(ladder.querySelectorAll("input"));
+  }
+
+  function pad(value) {
+    return String(value).padStart(2, "0");
+  }
+
+  function formatClock(totalSeconds) {
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return pad(hours) + ":" + pad(minutes) + ":" + pad(seconds);
+  }
+
+  function playLadder(caption) {
+    const existing = document.getElementById("fx");
+    if (existing) existing.remove();
+
+    fxBusy = true;
+    const fx = el("div", "fx");
+    fx.id = "fx";
+    fx.setAttribute("aria-hidden", "true");
+
+    const svg = svgEl("svg", { viewBox: "0 0 240 400" }, "fx-svg");
+    svg.appendChild(svgEl("line", { x1: 60, y1: 380, x2: 60, y2: 20, pathLength: 1 }, "fx-rail"));
+    svg.appendChild(svgEl("line", { x1: 160, y1: 380, x2: 160, y2: 20, pathLength: 1 }, "fx-rail"));
+
+    for (let i = 0; i < 10; i++) {
+      const y = 362 - i * 36;
+      const rung = svgEl("line", { x1: 60, y1: y, x2: 160, y2: y, pathLength: 1 }, "fx-rung");
+      rung.style.setProperty("--i", String(i));
+      svg.appendChild(rung);
+
+      const label = svgEl("text", { x: 44, y: y + 4, "text-anchor": "end" }, "fx-label");
+      label.style.setProperty("--i", String(i));
+      label.textContent = String(10 - i);
+      svg.appendChild(label);
+    }
+
+    svg.appendChild(svgEl("line", { x1: 196, y1: 380, x2: 196, y2: 20 }, "fx-dim"));
+    svg.appendChild(svgEl("line", { x1: 190, y1: 380, x2: 202, y2: 380 }, "fx-dim"));
+    svg.appendChild(svgEl("line", { x1: 190, y1: 20, x2: 202, y2: 20 }, "fx-dim"));
+    const dimText = svgEl("text", { x: 214, y: 200, "text-anchor": "middle", transform: "rotate(-90 214 200)" }, "fx-dim-text");
+    dimText.textContent = "10 rungs";
+    svg.appendChild(dimText);
+
+    svg.appendChild(svgEl("circle", { cx: 110, cy: 380, r: 7 }, "fx-climber"));
+
+    const stage = el("div", "fx-stage");
+    stage.appendChild(svg);
+
+    const title = el("div", "fx-title");
+    let letterIndex = 0;
+    ["CATEGORY", "CLEARED!"].forEach((word) => {
+      const line = el("span", "fx-line");
+      for (const character of word) {
+        const letter = el("span", "fx-letter", character);
+        letter.style.setProperty("--n", String(letterIndex));
+        letterIndex++;
+        line.appendChild(letter);
+      }
+      title.appendChild(line);
+    });
+    title.appendChild(el("span", "fx-rule"));
+    stage.appendChild(title);
+
+    fx.appendChild(stage);
+    fx.appendChild(el("div", "fx-caption", caption));
+    fx.addEventListener("animationend", (event) => {
+      if (event.target === fx) {
+        fx.remove();
+        fxBusy = false;
+      }
+    });
+    document.body.appendChild(fx);
+  }
+
+  function renderLives(lives) {
+    const box = document.getElementById("lives");
+    box.setAttribute("aria-label", lives + " of " + MAX_LIVES + " lives remaining");
+    box.replaceChildren();
+    for (let i = 0; i < MAX_LIVES; i++) {
+      box.appendChild(el("span", i < lives ? "pip" : "pip lost"));
+    }
+  }
+
+  function focusNext(from) {
+    const inputs = currentInputs();
+    for (let i = from + 1; i < inputs.length; i++) {
+      if (!inputs[i].disabled) {
+        inputs[i].focus();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function renderLadder(slots, playing, animate) {
+    ladder.replaceChildren();
+    slots.forEach((slot, index) => {
+      const li = el("li", "slot");
+      if (slot.mark !== "empty") li.classList.add(slot.mark);
+      if (animate && ["green", "yellow", "grey"].includes(slot.mark) && previousMarks[index] !== "green") {
+        li.classList.add("flip");
+        li.style.animationDelay = index * 0.1 + "s";
+      }
+
+      li.appendChild(el("div", "rank", String(slot.rank)));
+
+      const field = el("div", "field");
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 40;
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      input.setAttribute("autocapitalize", "none");
+      input.setAttribute("autocorrect", "off");
+      input.setAttribute("enterkeyhint", "next");
+      input.placeholder = "guess for #" + slot.rank;
+      input.setAttribute("aria-label", "Guess for rank " + slot.rank);
+      const locked = slot.mark === "green" || slot.mark === "missed";
+      input.value = locked ? slot.name : slot.value;
+      input.disabled = locked || !playing;
+      input.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        if (!focusNext(index)) submitGuess();
+      });
+      field.appendChild(input);
+      if (slot.detail) field.appendChild(el("div", "detail", slot.detail));
+      li.appendChild(field);
+
+      ladder.appendChild(li);
+    });
+    previousMarks = slots.map((s) => s.mark);
+  }
+
+  function renderTabs(state) {
+    tabDaily.textContent = "daily #" + state.daily.number;
+    tabDaily.classList.toggle("active", state.mode === "daily");
+    tabFree.textContent = state.free.unlocked ? "free play" : "free play (locked)";
+    tabFree.classList.toggle("active", state.mode === "free");
+    tabFree.classList.toggle("locked", !state.free.unlocked);
+  }
+
+  function makeCell(label, value) {
+    const cell = el("div", "cell");
+    cell.appendChild(el("span", "cell-label", label));
+    cell.appendChild(el("span", "cell-value", String(value)));
+    return cell;
+  }
+
+  function renderScore(state) {
+    const first = state.mode === "daily" ? makeCell("date", state.daily.short) : makeCell("free wins", state.free.wins);
+    document.getElementById("cells").replaceChildren(
+      first,
+      makeCell("streak", state.stats.streak),
+      makeCell("points", state.stats.points),
+      makeCell("best streak", state.stats.best_streak)
+    );
+    const hint = document.getElementById("hint");
+    if (state.daily.done) {
+      hint.hidden = true;
+    } else {
+      const gain = state.stats.next_award;
+      hint.textContent = "win today's daily for +" + gain + (gain === 1 ? " point" : " points");
+      hint.hidden = false;
+    }
+  }
+
+  function renderBanner(state) {
+    const playing = state.status === "playing";
+    banner.className = playing ? "" : "show " + state.status;
+    if (playing) return;
+
+    const daily = state.mode === "daily";
+    const won = state.status === "won";
+    const tries = state.attempts + 1;
+
+    if (won) {
+      document.getElementById("banner-title").textContent = daily ? "daily solved." : "ladder complete.";
+      let text = "Solved in " + tries + (tries === 1 ? " guess" : " guesses") + " with " + state.lives + (state.lives === 1 ? " life" : " lives") + " left.";
+      if (daily) {
+        text += " You earned " + state.daily.award + (state.daily.award === 1 ? " point" : " points") + " and your streak is now " + state.stats.streak + ".";
+      }
+      document.getElementById("banner-text").textContent = text;
+    } else {
+      document.getElementById("banner-title").textContent = daily ? "daily missed." : "out of lives.";
+      let text = "You placed " + state.greens + " of 10 correctly. The full ladder is shown above.";
+      if (daily) text += " Your streak was reset.";
+      document.getElementById("banner-text").textContent = text;
+    }
+
+    countdownRow.style.display = daily ? "" : "none";
+    nextBtn.textContent = daily ? "play free mode" : "play next category";
+    shareBtn.hidden = !daily;
+    shareBtn.textContent = "copy result";
+    renderChart(state);
+  }
+
+  function formatCount(value) {
+    if (value < 1000) return String(value);
+    if (value < 10000) return (Math.round(value / 100) / 10) + "k";
+    if (value < 1000000) return Math.round(value / 1000) + "k";
+    return (Math.round(value / 100000) / 10) + "m";
+  }
+
+  function formatPercent(value) {
+    if (value < 1) return "<1";
+    const rounded = Math.round(value);
+    return String(rounded >= 100 && value < 100 ? 99 : rounded);
+  }
+
+  function riseWhenClear(chart) {
+    if (fxBusy) {
+      setTimeout(() => riseWhenClear(chart), 300);
+      return;
+    }
+    chart.classList.add("rise");
+  }
+
+  function renderChart(state) {
+    const wrap = document.getElementById("chart-wrap");
+    const data = state.distribution;
+    if (chartObserver) chartObserver.disconnect();
+    if (!data || state.mode !== "daily") {
+      wrap.hidden = true;
+      return;
+    }
+
+    const chart = document.getElementById("chart");
+    chart.className = "chart";
+    chart.replaceChildren();
+    const labels = ["1", "2", "3", "4", "5", "failed"];
+    const tallest = Math.max(...data.counts, 1);
+
+    data.counts.forEach((count, index) => {
+      const isMine = index === data.mine;
+      const isFail = index === data.counts.length - 1;
+      const suffix = isMine ? (isFail ? " mine fail" : " mine") : "";
+
+      const column = el("div", "bar-col");
+      const area = el("div", "bar-area");
+      const bar = el("div", "bar" + suffix);
+      bar.style.setProperty("--h", (count === 0 ? 0 : Math.max(3, (count / tallest) * 100)) + "%");
+      bar.style.setProperty("--c", String(index));
+      bar.appendChild(el("span", "bar-count", formatCount(count)));
+      area.appendChild(bar);
+      column.appendChild(area);
+      column.appendChild(el("span", "bar-label" + suffix, labels[index]));
+      chart.appendChild(column);
+    });
+
+    document.getElementById("chart-caption").textContent =
+      "You are among " + formatPercent(data.percent) + "% of people who finished today's daily.";
+    wrap.hidden = false;
+
+    chartObserver = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      chartObserver.disconnect();
+      riseWhenClear(chart);
+    }, { threshold: 0.6 });
+    chartObserver.observe(chart);
+  }
+
+  function buildShareText(state) {
+    const icons = { g: "🟩", y: "🟨", n: "⬜", e: "⬛" };
+    const rows = state.history.map((row) => Array.from(row).map((code) => icons[code]).join(""));
+    const guesses = state.attempts + (state.status === "won" ? 1 : 0);
+    const outcome = state.status === "won"
+      ? "solved in " + guesses + (guesses === 1 ? " guess" : " guesses")
+      : "missed, " + state.greens + "/10 placed";
+    const lines = ["top-10 ladder daily #" + state.daily.number, outcome];
+    if (state.status === "won") lines.push("streak " + state.stats.streak);
+    return lines.concat(rows).join("\n");
+  }
+
+  function renderState(state, animate) {
+    clearTimeout(ladderTimer);
+    fxBusy = document.getElementById("fx") !== null;
+    lastState = state;
+    const playing = state.status === "playing";
+    currentMode = state.mode;
+    document.getElementById("title").textContent = state.title;
+    renderTabs(state);
+    renderScore(state);
+    renderLives(state.lives);
+    renderLadder(state.slots, playing, animate);
+
+    submitBtn.disabled = !playing;
+    skipBtn.hidden = !(state.mode === "free" && playing);
+    card.classList.toggle("won", state.status === "won");
+    card.classList.toggle("lost", state.status === "lost");
+    renderBanner(state);
+
+    countdownEnd = Date.now() + state.daily.seconds_left * 1000;
+    tickCountdown();
+
+    if (playing) {
+      const firstOpen = currentInputs().find((input) => !input.disabled && !input.value);
+      if (firstOpen) firstOpen.focus();
+    }
+  }
+
+  function tickCountdown() {
+    if (countdownEnd === null) return;
+    const remaining = Math.max(0, Math.round((countdownEnd - Date.now()) / 1000));
+    countdownEl.textContent = formatClock(remaining);
+    if (remaining === 0) {
+      countdownEnd = null;
+      api("/api/state").then((state) => {
+        renderState(state, false);
+        setMessage("A new daily puzzle is ready.", "won");
+      });
+    }
+  }
+
+  function setMessage(text, kind) {
+    message.textContent = text;
+    message.className = kind || "";
+  }
+
+  async function submitGuess() {
+    if (busy || submitBtn.disabled) return;
+    busy = true;
+    submitBtn.disabled = true;
+    try {
+      const guesses = currentInputs().map((input) => input.value.trim());
+      const data = await api("/api/guess", { guesses });
+      renderState(data.state, data.result !== "empty" && data.result !== "invalid" && data.result !== "over");
+      setMessage(data.message, data.result);
+      if (data.result === "graded" || data.result === "lost") {
+        card.classList.remove("shake");
+        void card.offsetWidth;
+        card.classList.add("shake");
+      }
+      if (data.result === "won") {
+        const award = data.state.daily.award;
+        const caption = data.state.mode === "daily"
+          ? "+" + award + (award === 1 ? " point" : " points") + ", streak " + data.state.stats.streak
+          : "all 10 placed";
+        fxBusy = true;
+        ladderTimer = setTimeout(() => playLadder(caption), 2500);
+      }
+    } catch (error) {
+      setMessage("Something went wrong. Is the server running?", "lost");
+      submitBtn.disabled = false;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function switchMode(mode) {
+    if (busy || mode === currentMode) return;
+    const data = await api("/api/mode", { mode });
+    renderState(data.state, false);
+    setMessage(data.result === "locked" ? data.message : "", data.result === "locked" ? "locked" : "");
+  }
+
+  tabDaily.addEventListener("click", () => switchMode("daily"));
+  tabFree.addEventListener("click", () => switchMode("free"));
+  submitBtn.addEventListener("click", submitGuess);
+
+  nextBtn.addEventListener("click", async () => {
+    if (currentMode === "daily") {
+      await switchMode("free");
+      return;
+    }
+    const data = await api("/api/next", {});
+    renderState(data.state, false);
+    setMessage("", "");
+  });
+
+  shareBtn.addEventListener("click", async () => {
+    if (!lastState) return;
+    const text = buildShareText(lastState);
+    try {
+      await navigator.clipboard.writeText(text);
+      shareBtn.textContent = "copied";
+      setTimeout(() => { shareBtn.textContent = "copy result"; }, 1800);
+    } catch (error) {
+      window.prompt("Copy your result:", text);
+    }
+  });
+
+  skipBtn.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const data = await api("/api/skip", {});
+      renderState(data.state, false);
+      setMessage(data.message, "");
+    } finally {
+      busy = false;
+    }
+  });
+
+  setInterval(tickCountdown, 1000);
+  api("/api/state").then((state) => renderState(state, false));
+</script>
+</body>
+</html>
