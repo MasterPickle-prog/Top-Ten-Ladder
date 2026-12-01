@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from flask import Flask, g, jsonify, render_template, request, session
+from flask import Flask, g, has_request_context, jsonify, render_template, request, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from categories import CATEGORIES
@@ -34,6 +34,7 @@ BUCKETS = ["1", "2", "3", "4", "5", "fail"]
 
 TIMEZONE_NAME = os.environ.get("TIMEZONE")
 TIMEZONE = ZoneInfo(TIMEZONE_NAME) if TIMEZONE_NAME else None
+USE_CLIENT_TIMEZONE = os.environ.get("CLIENT_TIMEZONE", "1") != "0"
 
 if os.environ.get("LADDER_DB"):
     DB_PATH = os.environ["LADDER_DB"]
@@ -326,19 +327,42 @@ def grade_board(category_id, guesses, previous_marks):
     return marks
 
 
+@lru_cache(maxsize=64)
+def load_zone(name):
+    try:
+        return ZoneInfo(name)
+    except Exception:
+        return None
+
+
+def active_timezone():
+    if USE_CLIENT_TIMEZONE and has_request_context():
+        name = request.headers.get("X-Timezone", "").strip()[:64]
+        if name:
+            zone = load_zone(name)
+            if zone is not None:
+                return zone
+    return TIMEZONE
+
+
 def now():
-    if TIMEZONE is not None:
-        return datetime.now(TIMEZONE)
+    zone = active_timezone()
+    if zone is not None:
+        return datetime.now(zone)
     return datetime.now()
 
 
 def today():
-    return now().date()
+    local = now().date()
+    floor = g.get("date_floor") if has_request_context() else None
+    if floor is not None and floor > local:
+        return floor
+    return local
 
 
 def seconds_until_midnight():
     current = now()
-    tomorrow = datetime.combine(current.date() + timedelta(days=1), datetime.min.time(), tzinfo=current.tzinfo)
+    tomorrow = datetime.combine(today() + timedelta(days=1), datetime.min.time(), tzinfo=current.tzinfo)
     return max(0, int((tomorrow - current).total_seconds()))
 
 
@@ -379,6 +403,8 @@ def current_player():
     if "player" not in g:
         key = player_key()
         record = fetch_player(key)
+        known_dates = [date.fromisoformat(value) for value in (record["daily_date"], record["last_win_date"]) if value]
+        g.date_floor = max(known_dates) if known_dates else None
         current = today()
         expected = daily_category_id(current)
         game = json.loads(record["daily_game"]) if record["daily_game"] else None
@@ -650,4 +676,4 @@ def api_skip():
 
 
 if __name__ == "__main__":
-    app.run()
+    app.run(debug=True)
