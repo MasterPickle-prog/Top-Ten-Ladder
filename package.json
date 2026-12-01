@@ -1,0 +1,11 @@
+{
+  "name": "top10-ladder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A daily Top-10 ranking puzzle built with Flask.",
+  "scripts": {
+    "dev": "vercel dev",
+    "start": "python app.py",
+    "deploy": "vercel --prod"
+  }
+}
