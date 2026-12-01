@@ -470,8 +470,18 @@
   let fxBusy = false;
   let chartObserver = null;
 
+  function detectTimezone() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  const CLIENT_TIMEZONE = detectTimezone();
+
   async function api(path, body) {
-    const options = { headers: { "Content-Type": "application/json" } };
+    const options = { headers: { "Content-Type": "application/json", "X-Timezone": CLIENT_TIMEZONE } };
     if (body !== undefined) {
       options.method = "POST";
       options.body = JSON.stringify(body);
