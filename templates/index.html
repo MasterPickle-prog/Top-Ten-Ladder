@@ -55,24 +55,6 @@
 
   h1 { font-size: 2rem; letter-spacing: -0.04em; line-height: 1; margin-bottom: 22px; }
 
-  .tabs { display: flex; gap: 6px; padding-left: 14px; position: relative; z-index: 1; }
-  .tab {
-    padding: 10px 16px 9px;
-    font-size: 0.85rem;
-    background: transparent;
-    border: var(--line);
-    border-color: var(--dim);
-    border-bottom-color: var(--chalk);
-    margin-bottom: -1.5px;
-    color: var(--dim);
-    cursor: default;
-  }
-  .tab.active {
-    background: var(--sheet);
-    border-color: var(--chalk);
-    border-bottom-color: var(--sheet);
-    color: var(--chalk);
-  }
   .btn:focus-visible { outline: 2px dashed var(--chalk); outline-offset: 3px; }
 
   .sheet {
@@ -101,6 +83,7 @@
   .sheet.shake { animation: shake 0.45s; }
   .body { padding: 22px 22px 24px; }
 
+  .daily-title { font-size: 1.7rem; letter-spacing: -0.04em; line-height: 1; margin-bottom: 14px; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
   #title { font-size: 1.1rem; line-height: 1.45; letter-spacing: -0.015em; max-width: 30ch; }
   .lives { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; color: var(--dim); white-space: nowrap; padding-top: 3px; }
@@ -360,7 +343,6 @@
     .cells { grid-template-columns: repeat(2, 1fr); }
     .cell:nth-child(2) { border-right: 0; }
     .cell:nth-child(n + 3) { border-top: var(--line); }
-    .tab { padding: 9px 11px 8px; font-size: 0.78rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     .slot.flip, .sheet.shake, .pip.lost { animation: none; }
@@ -378,12 +360,9 @@
 <div class="wrap">
   <h1>top-10 ladder</h1>
 
-  <nav class="tabs">
-    <div class="tab active" id="mode-tag">daily</div>
-  </nav>
-
   <main class="sheet" id="card">
     <div class="body">
+      <h2 class="daily-title" id="daily-title" hidden></h2>
       <div class="top">
         <h2 id="title">loading…</h2>
         <div class="lives">
@@ -638,7 +617,9 @@
   }
 
   function renderModeTag(state) {
-    document.getElementById("mode-tag").textContent = state.mode === "daily" ? "daily #" + state.daily.number : "free play";
+    const title = document.getElementById("daily-title");
+    title.hidden = state.mode !== "daily";
+    title.textContent = "Daily #" + state.daily.number;
   }
 
   function makeCell(label, value) {
