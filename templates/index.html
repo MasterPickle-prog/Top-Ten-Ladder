@@ -439,7 +439,7 @@
   <details class="rules">
     <summary>how to play</summary>
     <ul>
-      <li>Each of the 10 rows is a rank. Type an answer into any row, then press guess.</li>
+      <li>Each of the 10 rows is a rank. Type an answer into any row, then press guess. The down and right arrow keys move to the next row, and the up and left arrow keys move to the previous one.</li>
       <li>Green means the right answer in the right spot, and it locks. Yellow means it belongs in the top 10 but in a different spot. Grey means it is not in the top 10.</li>
       <li>Every guess that doesn't finish the ladder costs one life. You have five.</li>
       <li>To move an answer, drag its row by the number, or by any empty part of the row, onto another row to swap them. The colour travels with the answer. Typing in a row clears its colour, since the new text hasn't been graded yet. On a keyboard, hold Alt and press the up or down arrow while typing in a row.</li>
@@ -733,11 +733,12 @@
     }
   }
 
-  function focusNext(from) {
+  function moveFocus(from, step) {
     const inputs = currentInputs();
-    for (let i = from + 1; i < inputs.length; i++) {
+    for (let i = from + step; i >= 0 && i < inputs.length; i += step) {
       if (!inputs[i].disabled) {
         inputs[i].focus();
+        inputs[i].select();
         return true;
       }
     }
@@ -788,9 +789,15 @@
           }
           return;
         }
+        const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing;
+        if (plain && ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(event.key)) {
+          const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+          if (moveFocus(index, step)) event.preventDefault();
+          return;
+        }
         if (event.key !== "Enter") return;
         event.preventDefault();
-        if (!focusNext(index)) submitGuess();
+        if (!moveFocus(index, 1)) submitGuess();
       });
       field.appendChild(input);
       if (slot.detail) field.appendChild(el("div", "detail", slot.detail));
