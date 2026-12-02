@@ -4,7 +4,7 @@ A daily ranking puzzle. Every day there is a new Top-10 list, such as the larges
 
 ## How to play
 
-- The board has 10 rows, one for each rank. Type an answer into any row and press **guess**.
+- The board has 10 rows, one for each rank. Type an answer into any row and press **guess**. The down and right arrow keys move to the next row, and the up and left arrow keys move to the previous one.
 - Each guess is graded row by row:
   - **Green** means the right answer in the right spot. The row locks.
   - **Yellow** means the answer is in the top 10, but in a different spot.
@@ -12,6 +12,27 @@ A daily ranking puzzle. Every day there is a new Top-10 list, such as the larges
 - Every guess that doesn't finish the ladder costs one of your 5 lives. Solve all 10 rows to win.
 - To move an answer, drag its row by the number (or any empty part of the row) onto another row to swap them. The colour travels with the answer, and typing in a row clears its colour. On a keyboard, hold Alt and press the up or down arrow while typing in a row.
 - Small typos are forgiven, and common alternative names work too ("USA", "Everest", "Bombay").
+
+## Keyboard shortcuts
+
+These work while your cursor is in one of the answer boxes.
+
+| Keys | What it does |
+| --- | --- |
+| Down arrow or Right arrow | Moves to the next row and selects its text, so you can type over it. |
+| Up arrow or Left arrow | Moves to the previous row and selects its text. |
+| Enter | Moves to the next row. On the last open row it submits your guess. |
+| Alt + Up arrow | Swaps the current row with the row above it. |
+| Alt + Down arrow | Swaps the current row with the row below it. |
+| Shift, Ctrl or Cmd + an arrow | Left alone, so selecting text and jumping by word work as usual. |
+| Tab and Shift + Tab | Move between boxes and buttons, as in any web page. |
+
+Notes:
+
+- Locked green rows are skipped when you move between rows, and they can't be swapped.
+- The arrows don't wrap around. Pressing Up on the first row or Down on the last row does nothing.
+- Because Left and Right change rows, they no longer move the text cursor inside a box. Use Home, End, Backspace or a click to edit a typo.
+- With a mouse or touch screen, you can also drag a row by its number onto another row to swap them.
 
 ## The daily puzzle
 
