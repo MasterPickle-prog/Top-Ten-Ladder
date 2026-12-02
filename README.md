@@ -1,27 +1,88 @@
 # top-10 ladder
 
-A daily ranking puzzle. Fill in all 10 spots of a Top-10 list before you run out of lives.
+A daily ranking puzzle. Every day there is a new Top-10 list, such as the largest countries or the longest rivers, and your job is to put all 10 answers in the right order before you run out of lives.
 
-## Run locally
+## How to play
 
+- The board has 10 rows, one for each rank. Type an answer into any row and press **guess**.
+- Each guess is graded row by row:
+  - **Green** means the right answer in the right spot. The row locks.
+  - **Yellow** means the answer is in the top 10, but in a different spot.
+  - **Grey** means it is not in the top 10.
+- Every guess that doesn't finish the ladder costs one of your 5 lives. Solve all 10 rows to win.
+- Small typos are forgiven, and common alternative names work too ("USA", "Everest", "Bombay").
+
+## The daily puzzle
+
+- Everyone gets the same puzzle each day. It changes at midnight in your own time zone.
+- Solving it earns **1 point plus your current streak**. With no streak you get 1 point, with a 1-day streak you get 2, with a 2-day streak you get 3, and so on.
+- Missing a day, or failing the puzzle, resets your streak.
+- When you finish, a bar graph shows how many people solved it in 1, 2, 3, 4 or 5 guesses, and how many failed. Below it you can see what share of finishers you are ahead of or level with.
+- **Copy result** gives you a spoiler-free summary to share.
+- Once you finish the daily, you move on to **free play**: random categories with no points and no limit. There is a button to skip a category you don't like. The next daily appears when the countdown ends.
+
+There are 30 categories, shuffled so none repeats within any 30-day stretch.
+
+## Privacy
+
+There are no accounts. Your streak, points and daily progress are tied to a hashed version of your IP address, and the raw address is never stored. Your browser's time zone is used to decide when your day starts. This means people on the same network share one player, and switching networks starts you fresh.
+
+## Run it locally
+
+You need Python 3.9 or newer.
+
+    git clone <this repository>
+    cd top10-ladder
     python3 -m venv venv
     source venv/bin/activate
     pip install -r requirements.txt
     python app.py
 
-Open http://127.0.0.1:5000. Streaks and points are saved in a local `ladder.db` file.
+On Windows, activate the environment with `venv\Scripts\Activate.ps1`. Then open http://127.0.0.1:5000.
 
-## Deploy to Vercel
+Locally, progress is saved in a `ladder.db` file next to the app.
 
-1. Push this folder to a Git repository and import it in Vercel, or run `vercel` from this folder.
-2. In the project's Environment Variables, add:
-   - `SECRET_KEY`: a long random string. Generate one with `python3 -c "import secrets; print(secrets.token_hex(32))"`.
-   - `TIMEZONE`: the time zone the daily resets in, for example `America/Los_Angeles`. Without it the daily resets at midnight UTC.
-3. In the project's Storage tab, add an Upstash Redis database from the Marketplace and connect it to the project. This sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which the app uses to save streaks, points and daily progress.
-4. Redeploy so the new variables take effect.
+## Project layout
 
-Vercel's filesystem is read-only, so without the Redis store streaks, points and the shared results graph will not persist.
+    app.py               game logic, daily schedule, scoring and storage
+    categories.py        all Top-10 lists
+    templates/index.html the whole front end (HTML, CSS and JavaScript)
+    requirements.txt     Python dependencies
+
+All answers stay on the server. The page only receives an answer once a row is solved or the round ends.
 
 ## Add a category
 
-Copy any entry in `categories.py`, give it a new id, and list 10 answers in rank order. Adding or removing categories reshuffles the daily schedule.
+Open `categories.py` and add an entry with a new id and 10 answers in rank order:
+
+    "tallest_example": {
+        "title": "Top 10 Tallest Examples",
+        "answers": [
+            a("First answer", "a fun detail", "alias one", "alias two"),
+            ...
+        ],
+        "decoys": ["Near Miss"],
+    },
+
+- `a(name, detail, *aliases)` builds one answer. The detail is shown when the row is revealed.
+- `decoys` is optional. It lists real wrong answers that look so much like a correct one that they would be accepted as a typo.
+- Adding or removing categories changes the daily schedule, so do it before launch if you can.
+
+To check that every category has exactly 10 answers:
+
+    python3 -c "from categories import CATEGORIES; print({k: len(v['answers']) for k, v in CATEGORIES.items() if len(v['answers']) != 10} or 'ok')"
+
+Many figures are approximate and come from census, UN and similar public sources. If you spot an error, please open an issue or a pull request.
+
+## Host your own copy
+
+The app is a standard Flask app and runs on Vercel without extra configuration. It reads these environment variables:
+
+| Variable | Needed | What it does |
+| --- | --- | --- |
+| `SECRET_KEY` | Yes, when hosted | Signs cookies and hashes IP addresses. Use a long random string and keep it stable. |
+| `KV_REST_API_URL` and `KV_REST_API_TOKEN` | For hosting on Vercel | Connect an Upstash Redis database. Without it, streaks, points and the results graph are not saved on serverless hosting. |
+| `TIMEZONE` | No | Fallback time zone for visitors whose browser doesn't report one, such as `America/Los_Angeles`. Defaults to UTC. |
+| `CLIENT_TIMEZONE` | No | Set to `0` to ignore visitors' time zones and reset the daily at midnight in `TIMEZONE`. |
+| `TRUST_PROXY` | No | Set to `1` if you run behind your own reverse proxy so visitor IPs are read correctly. Always on in Vercel. |
+| `LADDER_DB` | No | Path of the local SQLite file. Defaults to `ladder.db`. |
