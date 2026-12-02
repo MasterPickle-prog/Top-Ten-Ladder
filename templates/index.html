@@ -158,6 +158,27 @@
   .slot.green .field input, .slot.yellow .field input, .slot.grey .field input { border-bottom-color: transparent; }
   .detail { font-size: 0.72rem; opacity: 0.82; padding-bottom: 3px; }
 
+  .slot.movable { cursor: grab; user-select: none; -webkit-user-select: none; }
+  .slot.movable input { cursor: text; user-select: text; -webkit-user-select: text; }
+  .slot.movable .rank { touch-action: none; }
+  .slot.dragging { opacity: 0.35; }
+  .slot.drop-target { box-shadow: inset 0 0 0 3px var(--chalk); }
+  .slot.yellow.drop-target, .slot.grey.drop-target { box-shadow: inset 0 0 0 3px var(--navy); }
+  .slot.swapped { animation: swap-pop 0.4s ease; }
+  .slot.ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 60;
+    margin: 0;
+    pointer-events: none;
+    border: var(--line);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55);
+    opacity: 0.95;
+  }
+  body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+  .drag-hint { margin: -10px 0 18px; font-size: 0.74rem; color: var(--dim); }
+  .drag-hint[hidden] { display: none; }
   .actions { display: flex; gap: 12px; }
   .btn {
     padding: 14px 24px;
@@ -310,6 +331,10 @@
   @keyframes fx-green {
     to { stroke: var(--leaf); }
   }
+  @keyframes swap-pop {
+    0% { transform: scale(0.985); opacity: 0.6; }
+    100% { transform: scale(1); opacity: 1; }
+  }
   @keyframes bar-rise {
     from { height: 0; }
     to { height: var(--h); }
@@ -379,6 +404,7 @@
       </div>
 
       <ol id="ladder"></ol>
+      <p class="drag-hint" id="drag-hint" hidden>drag a row by its number to swap it with another row</p>
 
       <div class="actions">
         <button type="button" id="submit" class="btn primary">guess</button>
@@ -416,6 +442,7 @@
       <li>Each of the 10 rows is a rank. Type an answer into any row, then press guess.</li>
       <li>Green means the right answer in the right spot, and it locks. Yellow means it belongs in the top 10 but in a different spot. Grey means it is not in the top 10.</li>
       <li>Every guess that doesn't finish the ladder costs one life. You have five.</li>
+      <li>To move an answer, drag its row by the number, or by any empty part of the row, onto another row to swap them. The colour travels with the answer. Typing in a row clears its colour, since the new text hasn't been graded yet. On a keyboard, hold Alt and press the up or down arrow while typing in a row.</li>
       <li>Solve the daily to earn 1 point plus your current streak. Missing the daily resets your streak. When you finish the daily you move on to free play, and the next daily arrives tomorrow.</li>
     </ul>
   </details>
@@ -431,6 +458,7 @@
   const submitBtn = document.getElementById("submit");
   const skipBtn = document.getElementById("skip");
   const shareBtn = document.getElementById("share");
+  const dragHint = document.getElementById("drag-hint");
   const message = document.getElementById("message");
   const banner = document.getElementById("banner");
   const nextBtn = document.getElementById("next");
@@ -444,6 +472,7 @@
   let lastState = null;
   let fxBusy = false;
   let chartObserver = null;
+  let drag = null;
 
   function detectTimezone() {
     try {
@@ -557,6 +586,144 @@
     document.body.appendChild(fx);
   }
 
+  const DRAG_THRESHOLD = 6;
+  const MARK_CLASSES = ["yellow", "grey"];
+
+  function swapRows(first, second) {
+    const firstInput = first.querySelector("input");
+    const secondInput = second.querySelector("input");
+    const firstValue = firstInput.value;
+    firstInput.value = secondInput.value;
+    secondInput.value = firstValue;
+
+    const firstMarks = MARK_CLASSES.filter((name) => first.classList.contains(name));
+    const secondMarks = MARK_CLASSES.filter((name) => second.classList.contains(name));
+    [first, second].forEach((row) => row.classList.remove(...MARK_CLASSES, "flip", "swapped"));
+    firstMarks.forEach((name) => second.classList.add(name));
+    secondMarks.forEach((name) => first.classList.add(name));
+
+    void first.offsetWidth;
+    [first, second].forEach((row) => {
+      row.classList.add("swapped");
+      setTimeout(() => row.classList.remove("swapped"), 450);
+    });
+  }
+
+  function rowAt(x, y) {
+    const node = document.elementFromPoint(x, y);
+    return node ? node.closest(".slot") : null;
+  }
+
+  function updateDropTarget() {
+    if (!drag) return;
+    const row = rowAt(drag.x, drag.y);
+    const valid = row && row !== drag.row && row.classList.contains("movable") ? row : null;
+    if (valid === drag.target) return;
+    if (drag.target) drag.target.classList.remove("drop-target");
+    if (valid) valid.classList.add("drop-target");
+    drag.target = valid;
+  }
+
+  function autoScroll() {
+    if (!drag) return;
+    const edge = 80;
+    if (drag.y < edge) window.scrollBy(0, -14);
+    else if (drag.y > window.innerHeight - edge) window.scrollBy(0, 14);
+    updateDropTarget();
+  }
+
+  function positionGhost() {
+    drag.ghost.style.transform = "translate(" + (drag.x - drag.offsetX) + "px, " + (drag.y - drag.offsetY) + "px)";
+  }
+
+  function activateDrag() {
+    const rect = drag.row.getBoundingClientRect();
+    const ghost = drag.row.cloneNode(true);
+    ghost.classList.remove("movable", "flip", "dragging", "drop-target", "swapped");
+    ghost.classList.add("ghost");
+    ghost.style.width = rect.width + "px";
+    ghost.style.height = rect.height + "px";
+    ghost.style.animationDelay = "";
+    const ghostInput = ghost.querySelector("input");
+    ghostInput.value = drag.row.querySelector("input").value;
+    ghostInput.disabled = true;
+    drag.offsetX = drag.startX - rect.left;
+    drag.offsetY = drag.startY - rect.top;
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    drag.active = true;
+    drag.row.classList.add("dragging");
+    document.body.classList.add("is-dragging");
+    drag.timer = setInterval(autoScroll, 30);
+  }
+
+  function beginDrag(event, row) {
+    if (drag) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    if (event.target.closest("input")) return;
+    if (event.pointerType === "touch" && !event.target.closest(".rank")) return;
+    drag = {
+      row,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      offsetX: 0,
+      offsetY: 0,
+      active: false,
+      ghost: null,
+      target: null,
+      timer: null
+    };
+    try {
+      row.setPointerCapture(event.pointerId);
+    } catch (error) {
+      drag.captureFailed = true;
+    }
+  }
+
+  function moveDrag(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    if (!drag.active) {
+      if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < DRAG_THRESHOLD) return;
+      activateDrag();
+    }
+    positionGhost();
+    updateDropTarget();
+  }
+
+  function cleanupDrag() {
+    if (!drag) return;
+    clearInterval(drag.timer);
+    if (drag.ghost) drag.ghost.remove();
+    drag.row.classList.remove("dragging");
+    if (drag.target) drag.target.classList.remove("drop-target");
+    document.body.classList.remove("is-dragging");
+    try {
+      drag.row.releasePointerCapture(drag.pointerId);
+    } catch (error) {
+      drag.releaseFailed = true;
+    }
+    drag = null;
+  }
+
+  function endDrag(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const row = drag.row;
+    const target = drag.target;
+    const wasActive = drag.active;
+    cleanupDrag();
+    if (!wasActive) {
+      const input = row.querySelector("input");
+      if (input && !input.disabled) input.focus();
+      return;
+    }
+    if (target) swapRows(row, target);
+  }
+
   function renderLives(lives) {
     const box = document.getElementById("lives");
     box.setAttribute("aria-label", lives + " of " + MAX_LIVES + " lives remaining");
@@ -603,7 +770,24 @@
       const locked = slot.mark === "green" || slot.mark === "missed";
       input.value = locked ? slot.name : slot.value;
       input.disabled = locked || !playing;
+      if (!locked && playing) {
+        li.classList.add("movable");
+        li.addEventListener("pointerdown", (event) => beginDrag(event, li));
+        li.addEventListener("pointermove", moveDrag);
+        li.addEventListener("pointerup", endDrag);
+        li.addEventListener("pointercancel", cleanupDrag);
+        input.addEventListener("input", () => li.classList.remove("yellow", "grey", "flip"));
+      }
       input.addEventListener("keydown", (event) => {
+        if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+          event.preventDefault();
+          const neighbor = event.key === "ArrowUp" ? li.previousElementSibling : li.nextElementSibling;
+          if (neighbor && li.classList.contains("movable") && neighbor.classList.contains("movable")) {
+            swapRows(li, neighbor);
+            neighbor.querySelector("input").focus();
+          }
+          return;
+        }
         if (event.key !== "Enter") return;
         event.preventDefault();
         if (!focusNext(index)) submitGuess();
@@ -760,6 +944,7 @@
   }
 
   function renderState(state, animate) {
+    cleanupDrag();
     clearTimeout(ladderTimer);
     fxBusy = document.getElementById("fx") !== null;
     lastState = state;
@@ -772,6 +957,7 @@
     renderLadder(state.slots, playing, animate);
 
     submitBtn.disabled = !playing;
+    dragHint.hidden = !playing;
     skipBtn.hidden = !(state.mode === "free" && playing);
     card.classList.toggle("won", state.status === "won");
     card.classList.toggle("lost", state.status === "lost");
