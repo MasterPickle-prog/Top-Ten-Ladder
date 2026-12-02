@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from flask import Flask, g, has_request_context, jsonify, render_template, request, session
+from flask import Flask, Response, g, has_request_context, jsonify, render_template, request, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from categories import CATEGORIES
@@ -75,7 +75,7 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SECURE"] = ON_VERCEL
 
 if os.environ.get("TRUST_PROXY") or ON_VERCEL:
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 
 @app.after_request
@@ -554,6 +554,25 @@ def public_state(show_daily_result=False):
 @app.get("/")
 def index():
     return render_template("index.html", max_lives=MAX_LIVES)
+
+
+@app.get("/robots.txt")
+def robots():
+    root = request.url_root.rstrip("/")
+    body = "User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: " + root + "/sitemap.xml\n"
+    return Response(body, mimetype="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    root = request.url_root.rstrip("/")
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        "  <url><loc>" + root + "/</loc></url>\n"
+        "</urlset>\n"
+    )
+    return Response(body, mimetype="application/xml")
 
 
 @app.get("/api/state")
