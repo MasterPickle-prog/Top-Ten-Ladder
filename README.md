@@ -2,6 +2,8 @@
 
 A daily ranking puzzle. Every day there is a new Top-10 list, such as the largest countries or the longest rivers, and your job is to put all 10 answers in the right order before you run out of lives.
 
+[Click here to visit top-10 ladder](top-ten-ladder.vercel.app)
+
 ## How to play
 
 - The board has 10 rows, one for each rank. Type an answer into any row and press **guess**. The down and right arrow keys move to the next row, and the up and left arrow keys move to the previous one.
