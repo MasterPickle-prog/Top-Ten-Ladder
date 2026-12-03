@@ -27,6 +27,7 @@
     --gold: #f4cc4d;
     --slate: #b4aebf;
     --coral: #ff8c7a;
+    --mint: #a8f0c0;
     --line: 1.5px solid var(--chalk);
     --font: "Syne Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
@@ -114,6 +115,7 @@
   .slot {
     --mark-bg: var(--cell);
     --mark-fg: var(--chalk);
+    position: relative;
     display: grid;
     grid-template-columns: 56px 1fr;
     min-height: 62px;
@@ -162,8 +164,10 @@
   .slot.movable input { cursor: text; user-select: text; -webkit-user-select: text; }
   .slot.movable .rank { touch-action: none; }
   .slot.dragging { opacity: 0.35; }
-  .slot.drop-target { box-shadow: inset 0 0 0 3px var(--chalk); }
-  .slot.yellow.drop-target, .slot.grey.drop-target { box-shadow: inset 0 0 0 3px var(--navy); }
+  .slot::after { content: ""; position: absolute; inset: 0; background: rgba(168, 240, 192, 0); pointer-events: none; transition: background 0.15s; }
+  .slot.drop-target { box-shadow: inset 0 0 0 3px var(--mint); }
+  .slot.drop-target::after { background: rgba(168, 240, 192, 0.42); }
+  .slot.flash::after { animation: swap-flash 1.3s ease-out forwards; }
   .slot.swapped { animation: swap-pop 0.4s ease; }
   .slot.ghost {
     position: fixed;
@@ -330,6 +334,10 @@
   }
   @keyframes fx-green {
     to { stroke: var(--leaf); }
+  }
+  @keyframes swap-flash {
+    0% { background: rgba(168, 240, 192, 0.6); }
+    100% { background: rgba(168, 240, 192, 0); }
   }
   @keyframes swap-pop {
     0% { transform: scale(0.985); opacity: 0.6; }
@@ -598,14 +606,15 @@
 
     const firstMarks = MARK_CLASSES.filter((name) => first.classList.contains(name));
     const secondMarks = MARK_CLASSES.filter((name) => second.classList.contains(name));
-    [first, second].forEach((row) => row.classList.remove(...MARK_CLASSES, "flip", "swapped"));
+    [first, second].forEach((row) => row.classList.remove(...MARK_CLASSES, "flip", "swapped", "flash"));
     firstMarks.forEach((name) => second.classList.add(name));
     secondMarks.forEach((name) => first.classList.add(name));
 
     void first.offsetWidth;
     [first, second].forEach((row) => {
-      row.classList.add("swapped");
+      row.classList.add("swapped", "flash");
       setTimeout(() => row.classList.remove("swapped"), 450);
+      setTimeout(() => row.classList.remove("flash"), 1400);
     });
   }
 
@@ -639,7 +648,7 @@
   function activateDrag() {
     const rect = drag.row.getBoundingClientRect();
     const ghost = drag.row.cloneNode(true);
-    ghost.classList.remove("movable", "flip", "dragging", "drop-target", "swapped");
+    ghost.classList.remove("movable", "flip", "dragging", "drop-target", "swapped", "flash");
     ghost.classList.add("ghost");
     ghost.style.width = rect.width + "px";
     ghost.style.height = rect.height + "px";
