@@ -2,7 +2,7 @@
 
 A daily ranking puzzle. Every day there is a new Top-10 list, such as the largest countries or the longest rivers, and your job is to put all 10 answers in the right order before you run out of lives.
 
-[Click here to visit top-10 ladder](top-ten-ladder.vercel.app)
+[Click here to visit top-10 ladder](https://top-ten-ladder.vercel.app)
 
 ## How to play
 
