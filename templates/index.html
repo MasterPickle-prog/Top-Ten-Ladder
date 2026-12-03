@@ -27,7 +27,7 @@
     --gold: #f4cc4d;
     --slate: #b4aebf;
     --coral: #ff8c7a;
-    --mint: #a8f0c0;
+    --mint: #8ff0b0;
     --line: 1.5px solid var(--chalk);
     --font: "Syne Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
@@ -163,7 +163,11 @@
   .slot.movable input { cursor: text; user-select: text; -webkit-user-select: text; }
   .slot.movable .rank { touch-action: none; }
   .slot.dragging { opacity: 0.35; }
-  .slot.drop-target { box-shadow: inset 0 0 0 4px var(--mint), inset 0 0 0 6px var(--navy); }
+  .slot.drop-target { position: relative; z-index: 1; border-top-color: var(--mint); box-shadow: -3px 0 0 var(--mint), 3px 0 0 var(--mint); }
+  .slot.drop-target:first-child { box-shadow: -3px 0 0 var(--mint), 3px 0 0 var(--mint), 0 -3px 0 var(--mint); }
+  .slot.drop-target:last-child { box-shadow: -3px 0 0 var(--mint), 3px 0 0 var(--mint), 0 3px 0 var(--mint); }
+  .slot.drop-target .rank { border-right-color: var(--mint); }
+  .slot.drop-target + .slot { border-top-color: var(--mint); }
   .slot.swapped { animation: swap-pop 0.4s ease; }
   .slot.ghost {
     position: fixed;
