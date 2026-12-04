@@ -1,7 +1,6 @@
 import difflib
 import hashlib
 import hmac
-import ipaddress
 import json
 import os
 import random
@@ -76,7 +75,7 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SECURE"] = ON_VERCEL
 
 if TRUST_PROXY or ON_VERCEL:
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
 
 @app.after_request
@@ -121,34 +120,13 @@ if not USE_REDIS:
         print("WARNING: no Redis store connected. Streaks and points will not persist on Vercel.")
 
 
-def client_ip_info():
-    trusted = ON_VERCEL or TRUST_PROXY or bool(request.headers.get("X-Vercel-Id"))
-    if trusted:
-        for name in ("X-Vercel-Forwarded-For", "X-Real-Ip"):
-            value = request.headers.get(name, "").split(",")[0].strip()
-            if value:
-                return value, name.lower()
-        chain = request.headers.get("X-Forwarded-For", "")
-        if chain:
-            return chain.split(",")[-1].strip(), "x-forwarded-for"
-    return request.remote_addr or "unknown", "remote_addr"
-
-
-def client_ip():
-    raw, source = client_ip_info()
-    try:
-        address = ipaddress.ip_address(raw)
-    except ValueError:
-        return raw
-    if address.version == 6:
-        if address.ipv4_mapped:
-            return str(address.ipv4_mapped)
-        return str(ipaddress.ip_network(raw + "/64", strict=False).network_address)
-    return str(address)
-
-
 def player_key():
-    digest = hmac.new(app.secret_key.encode("utf-8"), client_ip().encode("utf-8"), hashlib.sha256)
+    pid = session.get("pid")
+    if not pid:
+        pid = secrets.token_urlsafe(24)
+        session["pid"] = pid
+    session.permanent = True
+    digest = hmac.new(app.secret_key.encode("utf-8"), pid.encode("utf-8"), hashlib.sha256)
     return digest.hexdigest()
 
 
@@ -599,24 +577,6 @@ def sitemap():
         "</urlset>\n"
     )
     return Response(body, mimetype="application/xml")
-
-
-@app.get("/api/whoami")
-def whoami():
-    raw, source = client_ip_info()
-    seen = {}
-    for name in ("X-Vercel-Forwarded-For", "X-Real-Ip", "X-Forwarded-For"):
-        seen[name.lower()] = request.headers.get(name)
-    return jsonify(
-        player=player_key()[:8],
-        source=source,
-        ip_used=client_ip(),
-        remote_addr=request.remote_addr,
-        headers=seen,
-        has_vercel_id=bool(request.headers.get("X-Vercel-Id")),
-        on_vercel=ON_VERCEL,
-        redis=USE_REDIS,
-    )
 
 
 @app.get("/api/state")
