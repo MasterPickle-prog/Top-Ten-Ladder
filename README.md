@@ -2,8 +2,6 @@
 
 A daily ranking puzzle. Every day there is a new Top-10 list, such as the largest countries or the longest rivers, and your job is to put all 10 answers in the right order before you run out of lives.
 
-[Click here to visit top-10 ladder](https://top-ten-ladder.vercel.app)
-
 ## How to play
 
 - The board has 10 rows, one for each rank. Type an answer into any row and press **guess**. The down and right arrow keys move to the next row, and the up and left arrow keys move to the previous one.
@@ -71,6 +69,7 @@ Locally, progress is saved in a `ladder.db` file next to the app.
     app.py               game logic, daily schedule, scoring and storage
     categories.py        all Top-10 lists
     templates/index.html the whole front end (HTML, CSS and JavaScript)
+    favicons/            favicon and app icons
     requirements.txt     Python dependencies
 
 All answers stay on the server. The page only receives an answer once a row is solved or the round ends.
@@ -109,4 +108,5 @@ The app is a standard Flask app and runs on Vercel without extra configuration. 
 | `TIMEZONE` | No | Fallback time zone for visitors whose browser doesn't report one, such as `America/Los_Angeles`. Defaults to UTC. |
 | `CLIENT_TIMEZONE` | No | Set to `0` to ignore visitors' time zones and reset the daily at midnight in `TIMEZONE`. |
 | `TRUST_PROXY` | No | Set to `1` if you run behind your own reverse proxy so visitor IPs are read correctly. Always on in Vercel. |
+| `SITE_URL` | No | The public address of your site, such as `https://example.com`. Used for the canonical link, sitemap and search-engine site name. Defaults to the address the page is served from. |
 | `LADDER_DB` | No | Path of the local SQLite file. Defaults to `ladder.db`. |
