@@ -604,7 +604,19 @@ def sitemap():
 @app.get("/api/whoami")
 def whoami():
     raw, source = client_ip_info()
-    return jsonify(player=player_key()[:8], source=source)
+    seen = {}
+    for name in ("X-Vercel-Forwarded-For", "X-Real-Ip", "X-Forwarded-For"):
+        seen[name.lower()] = request.headers.get(name)
+    return jsonify(
+        player=player_key()[:8],
+        source=source,
+        ip_used=client_ip(),
+        remote_addr=request.remote_addr,
+        headers=seen,
+        has_vercel_id=bool(request.headers.get("X-Vercel-Id")),
+        on_vercel=ON_VERCEL,
+        redis=USE_REDIS,
+    )
 
 
 @app.get("/api/state")
