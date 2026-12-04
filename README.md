@@ -47,7 +47,7 @@ There are 30 categories, shuffled so none repeats within any 30-day stretch.
 
 ## Privacy
 
-There are no accounts. Your streak, points and daily progress are tied to a hashed version of your IP address, and the raw address is never stored. Your browser's time zone is used to decide when your day starts. This means people on the same network share one player, and switching networks starts you fresh.
+There are no accounts. Your streak, points and daily progress are tied to a random ID stored in a cookie in your browser, and no IP addresses are used or stored. Your browser's time zone is used to decide when your day starts. This means each browser is its own player: a phone and a laptop on the same Wi-Fi are separate, and clearing your cookies, using private browsing, or switching to another browser or device starts you fresh.
 
 ## Run it locally
 
@@ -103,10 +103,10 @@ The app is a standard Flask app and runs on Vercel without extra configuration. 
 
 | Variable | Needed | What it does |
 | --- | --- | --- |
-| `SECRET_KEY` | Yes, when hosted | Signs cookies and hashes IP addresses. Use a long random string and keep it stable. |
+| `SECRET_KEY` | Yes, when hosted | Signs cookies and hashes player IDs before they are stored. Use a long random string and keep it stable. |
 | `KV_REST_API_URL` and `KV_REST_API_TOKEN` | For hosting on Vercel | Connect an Upstash Redis database. Without it, streaks, points and the results graph are not saved on serverless hosting. |
 | `TIMEZONE` | No | Fallback time zone for visitors whose browser doesn't report one, such as `America/Los_Angeles`. Defaults to UTC. |
 | `CLIENT_TIMEZONE` | No | Set to `0` to ignore visitors' time zones and reset the daily at midnight in `TIMEZONE`. |
-| `TRUST_PROXY` | No | Set to `1` if you run behind your own reverse proxy so visitor IPs are read correctly. Always on in Vercel. |
+| `TRUST_PROXY` | No | Set to `1` if you run behind your own reverse proxy so the page's public address (https and host name) is detected correctly. Always on in Vercel. |
 | `SITE_URL` | No | The public address of your site, such as `https://example.com`. Used for the canonical link, sitemap and search-engine site name. Defaults to the address the page is served from. |
 | `LADDER_DB` | No | Path of the local SQLite file. Defaults to `ladder.db`. |
