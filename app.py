@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from flask import Flask, Response, g, has_request_context, jsonify, render_template, request, session
+from flask import Flask, Response, g, has_request_context, jsonify, render_template, request, send_from_directory, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from categories import CATEGORIES
@@ -67,7 +67,7 @@ def load_secret_key():
     return key
 
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="favicons", static_url_path="/favicons")
 app.secret_key = load_secret_key()
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=365)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -551,21 +551,33 @@ def public_state(show_daily_result=False):
     }
 
 
+def site_url():
+    configured = os.environ.get("SITE_URL")
+    if configured:
+        return configured.rstrip("/") + "/"
+    return request.url_root
+
+
 @app.get("/")
 def index():
-    return render_template("index.html", max_lives=MAX_LIVES)
+    return render_template("index.html", max_lives=MAX_LIVES, site_url=site_url())
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return send_from_directory(os.path.join(BASE_DIR, "favicons"), "favicon.ico", mimetype="image/x-icon")
 
 
 @app.get("/robots.txt")
 def robots():
-    root = request.url_root.rstrip("/")
+    root = site_url().rstrip("/")
     body = "User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: " + root + "/sitemap.xml\n"
     return Response(body, mimetype="text/plain")
 
 
 @app.get("/sitemap.xml")
 def sitemap():
-    root = request.url_root.rstrip("/")
+    root = site_url().rstrip("/")
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
