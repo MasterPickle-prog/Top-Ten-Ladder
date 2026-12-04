@@ -22,6 +22,7 @@ from categories import CATEGORIES
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ON_VERCEL = bool(os.environ.get("VERCEL"))
+TRUST_PROXY = bool(os.environ.get("TRUST_PROXY"))
 
 REDIS_URL = os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL")
 REDIS_TOKEN = os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN")
@@ -74,7 +75,7 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SECURE"] = ON_VERCEL
 
-if os.environ.get("TRUST_PROXY") or ON_VERCEL:
+if TRUST_PROXY or ON_VERCEL:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 
@@ -120,8 +121,21 @@ if not USE_REDIS:
         print("WARNING: no Redis store connected. Streaks and points will not persist on Vercel.")
 
 
+def client_ip_info():
+    trusted = ON_VERCEL or TRUST_PROXY or bool(request.headers.get("X-Vercel-Id"))
+    if trusted:
+        for name in ("X-Vercel-Forwarded-For", "X-Real-Ip"):
+            value = request.headers.get(name, "").split(",")[0].strip()
+            if value:
+                return value, name.lower()
+        chain = request.headers.get("X-Forwarded-For", "")
+        if chain:
+            return chain.split(",")[-1].strip(), "x-forwarded-for"
+    return request.remote_addr or "unknown", "remote_addr"
+
+
 def client_ip():
-    raw = request.remote_addr or "unknown"
+    raw, source = client_ip_info()
     try:
         address = ipaddress.ip_address(raw)
     except ValueError:
@@ -585,6 +599,12 @@ def sitemap():
         "</urlset>\n"
     )
     return Response(body, mimetype="application/xml")
+
+
+@app.get("/api/whoami")
+def whoami():
+    raw, source = client_ip_info()
+    return jsonify(player=player_key()[:8], source=source)
 
 
 @app.get("/api/state")
