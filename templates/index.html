@@ -92,9 +92,10 @@
   .sheet.shake { animation: shake 0.45s; }
   .body { padding: 22px 22px 24px; }
 
+  .blank { display: inline-block; width: 0.6em; height: 0.12em; margin: 0 0.1em; background: currentColor; position: relative; top: 0.12em; }
   .daily-title { font-size: 1.7rem; letter-spacing: -0.04em; line-height: 1; margin-bottom: 14px; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
-  #title { font-size: 1.1rem; line-height: 1.45; letter-spacing: -0.015em; max-width: 30ch; }
+  #title { font-size: 1.1rem; line-height: 1.45; letter-spacing: -0.015em; max-width: 30ch; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .lives { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; color: var(--dim); white-space: nowrap; padding-top: 3px; }
   .pips { display: flex; gap: 5px; }
   .pip { width: 13px; height: 13px; border: var(--line); background: var(--chalk); }
@@ -451,6 +452,7 @@
       <li>Each of the 10 rows is a rank. Type an answer into any row, then press guess. The down and right arrow keys move to the next row, and the up and left arrow keys move to the previous one.</li>
       <li>Green means the right answer in the right spot, and it locks. Yellow means it belongs in the top 10 but in a different spot. Grey means it is not in the top 10.</li>
       <li>Every guess that doesn't finish the ladder costs one life. You have five.</li>
+      <li>The category title starts hidden. Each time you lose a life, more of it is revealed, and the full title appears when the round ends.</li>
       <li>To move an answer, drag its row by the number, or by any empty part of the row, onto another row to swap them. The colour travels with the answer. Typing in a row clears its colour, since the new text hasn't been graded yet. On a keyboard, hold Alt and press the up or down arrow while typing in a row.</li>
       <li>Solve the daily to earn 1 point plus your current streak. Missing the daily resets your streak. When you finish the daily you move on to free play, and the next daily arrives tomorrow.</li>
     </ul>
@@ -733,6 +735,25 @@
     if (target) swapRows(row, target);
   }
 
+  function renderTitle(text) {
+    const title = document.getElementById("title");
+    title.replaceChildren();
+    let buffer = "";
+    for (const character of text) {
+      if (character === "_") {
+        if (buffer) {
+          title.appendChild(document.createTextNode(buffer));
+          buffer = "";
+        }
+        title.appendChild(el("span", "blank"));
+      } else {
+        buffer += character;
+      }
+    }
+    if (buffer) title.appendChild(document.createTextNode(buffer));
+    title.setAttribute("aria-label", text.replace(/_+/g, "blank"));
+  }
+
   function renderLives(lives) {
     const box = document.getElementById("lives");
     box.setAttribute("aria-label", lives + " of " + MAX_LIVES + " lives remaining");
@@ -966,7 +987,7 @@
     lastState = state;
     const playing = state.status === "playing";
     currentMode = state.mode;
-    document.getElementById("title").textContent = state.title;
+    renderTitle(state.title);
     renderModeTag(state);
     renderScore(state);
     renderLives(state.lives);
@@ -1074,6 +1095,10 @@
     } finally {
       busy = false;
     }
+  });
+
+  ["contextmenu", "selectstart", "dragstart"].forEach((name) => {
+    document.getElementById("title").addEventListener(name, (event) => event.preventDefault());
   });
 
   setInterval(tickCountdown, 1000);
