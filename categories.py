@@ -146,7 +146,7 @@ CATEGORIES = {
         ],
     },
     "elements_first": {
-        "title": "The First 10 Elements of the Periodic Table, in Order",
+        "title": "Top 10 Elements by Atomic Number (Lowest First)",
         "answers": [
             a("Hydrogen", "Atomic number 1 · H"),
             a("Helium", "Atomic number 2 · He"),
@@ -237,7 +237,7 @@ CATEGORIES = {
         ],
     },
     "us_presidents": {
-        "title": "The First 10 U.S. Presidents, in Order",
+        "title": "Top 10 Earliest U.S. Presidents (in Order of Office)",
         "answers": [
             a("George Washington", "1789–1797", "Washington"),
             a("John Adams", "1797–1801", "Adams"),
@@ -388,7 +388,7 @@ CATEGORIES = {
         ],
     },
     "canada_provinces": {
-        "title": "Canada's 10 Provinces Ranked by Population (2021 Census)",
+        "title": "Top 10 Canadian Provinces by Population (2021 Census)",
         "answers": [
             a("Ontario", "≈ 14.2 million people"),
             a("Quebec", "≈ 8.5 million people", "Québec"),
@@ -418,7 +418,7 @@ CATEGORIES = {
         ],
     },
     "nato_alphabet": {
-        "title": "The First 10 Words of the NATO Phonetic Alphabet, in Order",
+        "title": "Top 10 NATO Phonetic Alphabet Words (First Ten, in Order)",
         "answers": [
             a("Alfa", "Letter A", "Alpha"),
             a("Bravo", "Letter B"),
@@ -433,7 +433,7 @@ CATEGORIES = {
         ],
     },
     "greek_alphabet": {
-        "title": "The First 10 Letters of the Greek Alphabet, in Order",
+        "title": "Top 10 Greek Alphabet Letters (First Ten, in Order)",
         "answers": [
             a("Alpha", "α"),
             a("Beta", "β"),
@@ -448,7 +448,7 @@ CATEGORIES = {
         ],
     },
     "olympic_hosts": {
-        "title": "Summer Olympic Host Cities in Order, 1992 to 2028",
+        "title": "Top 10 Summer Olympic Host Cities (1992 to 2028, in Order)",
         "answers": [
             a("Barcelona", "1992"),
             a("Atlanta", "1996"),
