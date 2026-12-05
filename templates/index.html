@@ -92,7 +92,6 @@
   .sheet.shake { animation: shake 0.45s; }
   .body { padding: 22px 22px 24px; }
 
-  .blank { display: inline-block; width: 0.6em; height: 0.12em; margin: 0 0.1em; background: currentColor; position: relative; top: 0.12em; }
   .daily-title { font-size: 1.7rem; letter-spacing: -0.04em; line-height: 1; margin-bottom: 14px; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
   #title { font-size: 1.1rem; line-height: 1.45; letter-spacing: -0.015em; max-width: 30ch; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -111,6 +110,8 @@
   .legend .g { background: var(--leaf); }
   .legend .y { background: var(--gold); }
   .legend .n { background: var(--slate); }
+  .reveal-note { margin: -8px 0 18px; font-size: 0.74rem; color: var(--gold); }
+  .reveal-note[hidden] { display: none; }
 
   ol#ladder {
     list-style: none;
@@ -412,6 +413,7 @@
         <span><i class="y"></i>in the top 10, wrong spot</span>
         <span><i class="n"></i>not in the top 10</span>
       </div>
+      <p class="reveal-note" id="reveal-note">More words will be revealed after each guess</p>
 
       <ol id="ladder"></ol>
       <p class="drag-hint" id="drag-hint" hidden>drag a row by its number to swap it with another row</p>
@@ -470,6 +472,7 @@
   const skipBtn = document.getElementById("skip");
   const shareBtn = document.getElementById("share");
   const dragHint = document.getElementById("drag-hint");
+  const revealNote = document.getElementById("reveal-note");
   const message = document.getElementById("message");
   const banner = document.getElementById("banner");
   const nextBtn = document.getElementById("next");
@@ -735,25 +738,6 @@
     if (target) swapRows(row, target);
   }
 
-  function renderTitle(text) {
-    const title = document.getElementById("title");
-    title.replaceChildren();
-    let buffer = "";
-    for (const character of text) {
-      if (character === "_") {
-        if (buffer) {
-          title.appendChild(document.createTextNode(buffer));
-          buffer = "";
-        }
-        title.appendChild(el("span", "blank"));
-      } else {
-        buffer += character;
-      }
-    }
-    if (buffer) title.appendChild(document.createTextNode(buffer));
-    title.setAttribute("aria-label", text.replace(/_+/g, "blank"));
-  }
-
   function renderLives(lives) {
     const box = document.getElementById("lives");
     box.setAttribute("aria-label", lives + " of " + MAX_LIVES + " lives remaining");
@@ -987,7 +971,7 @@
     lastState = state;
     const playing = state.status === "playing";
     currentMode = state.mode;
-    renderTitle(state.title);
+    document.getElementById("title").textContent = state.title;
     renderModeTag(state);
     renderScore(state);
     renderLives(state.lives);
@@ -995,6 +979,7 @@
 
     submitBtn.disabled = !playing;
     dragHint.hidden = !playing;
+    revealNote.hidden = !playing;
     skipBtn.hidden = !(state.mode === "free" && playing);
     card.classList.toggle("won", state.status === "won");
     card.classList.toggle("lost", state.status === "lost");
