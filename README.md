@@ -12,6 +12,7 @@ A daily ranking puzzle. Every day there is a new Top-10 list, such as the larges
   - **Yellow** means the answer is in the top 10, but in a different spot.
   - **Grey** means it is not in the top 10.
 - Every guess that doesn't finish the ladder costs one of your 5 lives. Solve all 10 rows to win.
+- The category title starts hidden, showing only "Top 10". Each time you lose a life, more of the title is revealed, so you can't just search for it. The full title appears when the round ends.
 - To move an answer, drag its row by the number (or any empty part of the row) onto another row to swap them. The colour travels with the answer, and typing in a row clears its colour. On a keyboard, hold Alt and press the up or down arrow while typing in a row.
 - Small typos are forgiven, and common alternative names work too ("USA", "Everest", "Bombay").
 
@@ -76,6 +77,7 @@ Open `categories.py` and add an entry with a new id and 10 answers in rank order
 
 - `a(name, detail, *aliases)` builds one answer. The detail is shown when the row is revealed.
 - `decoys` is optional. It lists real wrong answers that look so much like a correct one that they would be accepted as a typo.
+- Titles must start with "Top 10". The rest of the title starts hidden and is revealed as lives are lost: one word per life if it has exactly 5 words, otherwise a fifth of its letters per life. Anything in parentheses stays hidden until the round ends.
 - Adding or removing categories changes the daily schedule, so do it before launch if you can.
 
 To check that every category has exactly 10 answers:
