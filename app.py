@@ -409,15 +409,17 @@ def masked_title(title, lives_lost, status):
     lives_lost = max(0, min(lives_lost, MAX_LIVES))
     prefix, tokens = parse_title(title)
     plain = [token for token, in_parentheses in tokens if not in_parentheses]
+    has_parentheses = any(in_parentheses for token, in_parentheses in tokens)
     shown = []
 
     if len(plain) == TITLE_WORD_MODE_COUNT:
-        shown = plain[:lives_lost]
+        shown = plain[: 1 + lives_lost]
     else:
-        total = sum(1 for token in plain for ch in token if ch.isalnum())
-        remaining = total * lives_lost // MAX_LIVES
-        for token in plain:
-            count = sum(1 for ch in token if ch.isalnum())
+        counts = [sum(1 for ch in token if ch.isalnum()) for token in plain]
+        total = sum(counts)
+        first = counts[0] if counts else 0
+        remaining = first + (total - first) * lives_lost // MAX_LIVES
+        for token, count in zip(plain, counts):
             if count <= remaining:
                 shown.append(token)
                 remaining -= count
@@ -436,6 +438,8 @@ def masked_title(title, lives_lost, status):
                 shown.append("".join(chars))
             break
 
+    if shown == plain and not has_parentheses:
+        return title
     return " ".join(part for part in [prefix] + shown if part) + "..."
 
 
