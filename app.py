@@ -385,10 +385,6 @@ TITLE_PREFIX = "Top 10"
 TITLE_WORD_MODE_COUNT = 5
 
 
-def hide_token(token):
-    return "".join("_" if ch.isalnum() else ch for ch in token)
-
-
 def parse_title(title):
     if title.startswith(TITLE_PREFIX):
         prefix = TITLE_PREFIX
@@ -413,36 +409,34 @@ def masked_title(title, lives_lost, status):
     lives_lost = max(0, min(lives_lost, MAX_LIVES))
     prefix, tokens = parse_title(title)
     plain = [token for token, in_parentheses in tokens if not in_parentheses]
-    parts = []
+    shown = []
 
     if len(plain) == TITLE_WORD_MODE_COUNT:
-        shown_words = lives_lost
-        seen = 0
-        for token, in_parentheses in tokens:
-            if in_parentheses:
-                parts.append(hide_token(token))
-                continue
-            parts.append(token if seen < shown_words else hide_token(token))
-            seen += 1
+        shown = plain[:lives_lost]
     else:
         total = sum(1 for token in plain for ch in token if ch.isalnum())
         remaining = total * lives_lost // MAX_LIVES
-        for token, in_parentheses in tokens:
-            if in_parentheses:
-                parts.append(hide_token(token))
+        for token in plain:
+            count = sum(1 for ch in token if ch.isalnum())
+            if count <= remaining:
+                shown.append(token)
+                remaining -= count
                 continue
-            chars = []
-            for ch in token:
-                if not ch.isalnum():
+            if remaining > 0:
+                chars = []
+                seen = 0
+                for ch in token:
+                    if ch.isalnum():
+                        if seen == remaining:
+                            break
+                        seen += 1
                     chars.append(ch)
-                elif remaining > 0:
-                    chars.append(ch)
-                    remaining -= 1
-                else:
-                    chars.append("_")
-            parts.append("".join(chars))
+                while chars and not chars[-1].isalnum():
+                    chars.pop()
+                shown.append("".join(chars))
+            break
 
-    return " ".join(part for part in [prefix] + parts if part)
+    return " ".join(part for part in [prefix] + shown if part) + "..."
 
 
 def new_game(category_id):
