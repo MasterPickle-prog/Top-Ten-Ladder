@@ -381,6 +381,70 @@ def daily_category_id(day):
     return cycle_order(cycle)[position]
 
 
+TITLE_PREFIX = "Top 10"
+TITLE_WORD_MODE_COUNT = 5
+
+
+def hide_token(token):
+    return "".join("_" if ch.isalnum() else ch for ch in token)
+
+
+def parse_title(title):
+    if title.startswith(TITLE_PREFIX):
+        prefix = TITLE_PREFIX
+        rest = title[len(prefix):].strip()
+    else:
+        prefix = ""
+        rest = title
+    tokens = []
+    depth = 0
+    for token in rest.split():
+        if token.startswith("("):
+            depth += 1
+        tokens.append((token, depth > 0))
+        if token.endswith(")") and depth > 0:
+            depth -= 1
+    return prefix, tokens
+
+
+def masked_title(title, lives_lost, status):
+    if status != "playing":
+        return title
+    lives_lost = max(0, min(lives_lost, MAX_LIVES))
+    prefix, tokens = parse_title(title)
+    plain = [token for token, in_parentheses in tokens if not in_parentheses]
+    parts = []
+
+    if len(plain) == TITLE_WORD_MODE_COUNT:
+        shown_words = lives_lost
+        seen = 0
+        for token, in_parentheses in tokens:
+            if in_parentheses:
+                parts.append(hide_token(token))
+                continue
+            parts.append(token if seen < shown_words else hide_token(token))
+            seen += 1
+    else:
+        total = sum(1 for token in plain for ch in token if ch.isalnum())
+        remaining = total * lives_lost // MAX_LIVES
+        for token, in_parentheses in tokens:
+            if in_parentheses:
+                parts.append(hide_token(token))
+                continue
+            chars = []
+            for ch in token:
+                if not ch.isalnum():
+                    chars.append(ch)
+                elif remaining > 0:
+                    chars.append(ch)
+                    remaining -= 1
+                else:
+                    chars.append("_")
+            parts.append("".join(chars))
+
+    return " ".join(part for part in [prefix] + parts if part)
+
+
 def new_game(category_id):
     return {
         "category_id": category_id,
@@ -513,7 +577,7 @@ def public_state(show_daily_result=False):
 
     return {
         "mode": mode,
-        "title": category["title"],
+        "title": masked_title(category["title"], MAX_LIVES - game["lives"], status),
         "slots": slots,
         "lives": game["lives"],
         "max_lives": MAX_LIVES,
