@@ -49,21 +49,6 @@ There are 30 categories, shuffled so none repeats within any 30-day stretch.
 
 There are no accounts. Your streak, points and daily progress are tied to a random ID stored in a cookie in your browser, and no IP addresses are used or stored. Your browser's time zone is used to decide when your day starts. This means each browser is its own player: a phone and a laptop on the same Wi-Fi are separate, and clearing your cookies, using private browsing, or switching to another browser or device starts you fresh.
 
-## Run it locally
-
-You need Python 3.9 or newer.
-
-    git clone <this repository>
-    cd top10-ladder
-    python3 -m venv venv
-    source venv/bin/activate
-    pip install -r requirements.txt
-    python app.py
-
-On Windows, activate the environment with `venv\Scripts\Activate.ps1`. Then open http://127.0.0.1:5000.
-
-Locally, progress is saved in a `ladder.db` file next to the app.
-
 ## Project layout
 
     app.py               game logic, daily schedule, scoring and storage
@@ -96,17 +81,3 @@ To check that every category has exactly 10 answers:
     python3 -c "from categories import CATEGORIES; print({k: len(v['answers']) for k, v in CATEGORIES.items() if len(v['answers']) != 10} or 'ok')"
 
 Many figures are approximate and come from census, UN and similar public sources. If you spot an error, please open an issue or a pull request.
-
-## Host your own copy
-
-The app is a standard Flask app and runs on Vercel without extra configuration. It reads these environment variables:
-
-| Variable | Needed | What it does |
-| --- | --- | --- |
-| `SECRET_KEY` | Yes, when hosted | Signs cookies and hashes player IDs before they are stored. Use a long random string and keep it stable. |
-| `KV_REST_API_URL` and `KV_REST_API_TOKEN` | For hosting on Vercel | Connect an Upstash Redis database. Without it, streaks, points and the results graph are not saved on serverless hosting. |
-| `TIMEZONE` | No | Fallback time zone for visitors whose browser doesn't report one, such as `America/Los_Angeles`. Defaults to UTC. |
-| `CLIENT_TIMEZONE` | No | Set to `0` to ignore visitors' time zones and reset the daily at midnight in `TIMEZONE`. |
-| `TRUST_PROXY` | No | Set to `1` if you run behind your own reverse proxy so the page's public address (https and host name) is detected correctly. Always on in Vercel. |
-| `SITE_URL` | No | The public address of your site, such as `https://example.com`. Used for the canonical link, sitemap and search-engine site name. Defaults to the address the page is served from. |
-| `LADDER_DB` | No | Path of the local SQLite file. Defaults to `ladder.db`. |
