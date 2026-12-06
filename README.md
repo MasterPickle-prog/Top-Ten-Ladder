@@ -12,7 +12,8 @@ A daily ranking puzzle. Every day there is a new Top-10 list, such as the larges
   - **Yellow** means the answer is in the top 10, but in a different spot.
   - **Grey** means it is not in the top 10.
 - Every guess that doesn't finish the ladder costs one of your 5 lives. Solve all 10 rows to win.
-- The category title starts mostly hidden, showing only "Top 10" and the first word after it. Each time you lose a life, more of the title is revealed, so you can't just search for it. The full title appears when the round ends.
+- Below the list there is an optional check box for one extra guess. When you press **guess**, it turns yellow if that answer is in the top 10 and grey if it isn't. It doesn't count toward finishing the ladder, and you can swap its text with any row.
+- The category title starts mostly hidden, showing "Top 10", the ordering word after it (like "Largest" or "Most") and about a third of the next word. Each time you lose a life, more of the title is revealed, so you can't just search for it. The full title appears when the round ends.
 - To move an answer, drag its row by the number (or any empty part of the row) onto another row to swap them. The colour travels with the answer, and typing in a row clears its colour. On a keyboard, hold Alt and press the up or down arrow while typing in a row.
 - Small typos are forgiven, and common alternative names work too ("USA", "Everest", "Bombay").
 
@@ -22,20 +23,20 @@ These work while your cursor is in one of the answer boxes.
 
 | Keys | What it does |
 | --- | --- |
-| Down arrow or Right arrow | Moves to the next row and selects its text, so you can type over it. |
-| Up arrow or Left arrow | Moves to the previous row and selects its text. |
-| Enter | Moves to the next row. On the last open row it submits your guess. |
-| Alt + Up arrow | Swaps the current row with the row above it. |
-| Alt + Down arrow | Swaps the current row with the row below it. |
+| Down arrow or Right arrow | Moves to the next row and selects its text, so you can type over it. On the 10th row it moves to the check box. |
+| Up arrow or Left arrow | Moves to the previous row and selects its text. From the check box it moves to the 10th row. |
+| Enter | Moves to the next row. On the 10th row, or in the check box, it submits your guess. |
+| Alt + Up arrow | Swaps the current row with the row above it. In the check box it swaps with the 10th row. |
+| Alt + Down arrow | Swaps the current row with the row below it. On the 10th row it swaps with the check box. |
 | Shift, Ctrl or Cmd + an arrow | Left alone, so selecting text and jumping by word work as usual. |
 | Tab and Shift + Tab | Move between boxes and buttons, as in any web page. |
 
 Notes:
 
 - Locked green rows are skipped when you move between rows, and they can't be swapped.
-- The arrows don't wrap around. Pressing Up on the first row or Down on the last row does nothing.
+- The arrows don't wrap around. Pressing Up on the first row or Down in the check box does nothing.
 - Because Left and Right change rows, they no longer move the text cursor inside a box. Use Home, End, Backspace or a click to edit a typo.
-- With a mouse or touch screen, you can also drag a row by its number onto another row to swap them.
+- With a mouse or touch screen, you can also drag a row by its number onto another row, or onto the check box, to swap them.
 
 ## The daily puzzle
 
@@ -77,7 +78,7 @@ Open `categories.py` and add an entry with a new id and 10 answers in rank order
 
 - `a(name, detail, *aliases)` builds one answer. The detail is shown when the row is revealed.
 - `decoys` is optional. It lists real wrong answers that look so much like a correct one that they would be accepted as a typo.
-- Titles must start with "Top 10". The first word after it is shown from the start, and the rest is revealed as lives are lost: one more word per life if the title has exactly 5 words (not counting anything in parentheses), otherwise a fifth of the remaining letters per life. Anything in parentheses stays hidden until the round ends.
+- Titles must start with "Top 10" followed by an ordering word such as "Largest", "Most" or "Earliest". That word and about a third of the next one are shown from the start, and the rest is revealed as lives are lost: one more word per life if the title has exactly 5 words (not counting anything in parentheses), otherwise a fifth of the remaining letters per life. Anything in parentheses stays hidden until the round ends.
 - Adding or removing categories changes the daily schedule, so do it before launch if you can.
 
 To check that every category has exactly 10 answers:
