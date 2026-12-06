@@ -146,7 +146,7 @@ CATEGORIES = {
         ],
     },
     "elements_first": {
-        "title": "Top 10 Elements by Atomic Number (Lowest First)",
+        "title": "Top 10 Lowest Atomic Number Elements (in Order)",
         "answers": [
             a("Hydrogen", "Atomic number 1 · H"),
             a("Helium", "Atomic number 2 · He"),
@@ -388,7 +388,7 @@ CATEGORIES = {
         ],
     },
     "canada_provinces": {
-        "title": "Top 10 Canadian Provinces by Population (2021 Census)",
+        "title": "Top 10 Most Populous Canadian Provinces (2021 Census)",
         "answers": [
             a("Ontario", "≈ 14.2 million people"),
             a("Quebec", "≈ 8.5 million people", "Québec"),
@@ -418,7 +418,7 @@ CATEGORIES = {
         ],
     },
     "nato_alphabet": {
-        "title": "Top 10 NATO Phonetic Alphabet Words (First Ten, in Order)",
+        "title": "Top 10 First Words of the NATO Phonetic Alphabet (in Order)",
         "answers": [
             a("Alfa", "Letter A", "Alpha"),
             a("Bravo", "Letter B"),
@@ -433,7 +433,7 @@ CATEGORIES = {
         ],
     },
     "greek_alphabet": {
-        "title": "Top 10 Greek Alphabet Letters (First Ten, in Order)",
+        "title": "Top 10 First Letters of the Greek Alphabet (in Order)",
         "answers": [
             a("Alpha", "α"),
             a("Beta", "β"),
@@ -448,7 +448,7 @@ CATEGORIES = {
         ],
     },
     "olympic_hosts": {
-        "title": "Top 10 Summer Olympic Host Cities (1992 to 2028, in Order)",
+        "title": "Top 10 Chronological Summer Olympic Host Cities (1992 to 2028)",
         "answers": [
             a("Barcelona", "1992"),
             a("Atlanta", "1996"),
