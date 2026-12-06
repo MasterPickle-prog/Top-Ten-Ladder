@@ -173,6 +173,7 @@
   .slot.drop-target { position: relative; z-index: 1; border-top-color: var(--mint); box-shadow: -3px 0 0 var(--mint), 3px 0 0 var(--mint); }
   .slot.drop-target:first-child { box-shadow: -3px 0 0 var(--mint), 3px 0 0 var(--mint), 0 -3px 0 var(--mint); }
   .slot.drop-target:last-child { box-shadow: -3px 0 0 var(--mint), 3px 0 0 var(--mint), 0 3px 0 var(--mint); }
+  .slot.drop-target:first-child:last-child { box-shadow: -3px 0 0 var(--mint), 3px 0 0 var(--mint), 0 -3px 0 var(--mint), 0 3px 0 var(--mint); }
   .slot.drop-target .rank { border-right-color: var(--mint); }
   .slot.drop-target + .slot { border-top-color: var(--mint); }
   .slot.swapped { animation: swap-pop 0.4s ease; }
@@ -188,6 +189,10 @@
     opacity: 0.95;
   }
   body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+  .extra-wrap { margin: 26px 0 20px; }
+  .extra-wrap[hidden] { display: none; }
+  .extra-note { margin: 0 0 10px; font-size: 0.78rem; color: var(--dim); max-width: 62ch; }
+  .extra-box { border: 3px solid var(--chalk); background: var(--cell); perspective: 900px; }
   .drag-hint { margin: -10px 0 18px; font-size: 0.74rem; color: var(--dim); }
   .drag-hint[hidden] { display: none; }
   .actions { display: flex; gap: 12px; }
@@ -418,6 +423,11 @@
       <ol id="ladder"></ol>
       <p class="drag-hint" id="drag-hint" hidden>drag a row by its number to swap it with another row</p>
 
+      <div class="extra-wrap" id="extra-wrap" hidden>
+        <p class="extra-note">Use this box if you want to check if a guess is in the top 10 or not. This box will not count toward completion, and filling in this box is completely optional.</p>
+        <div class="extra-box" id="extra-box"></div>
+      </div>
+
       <div class="actions">
         <button type="button" id="submit" class="btn primary">guess</button>
         <button type="button" id="skip" class="btn secondary" hidden>skip category</button>
@@ -454,6 +464,7 @@
       <li>Each of the 10 rows is a rank. Type an answer into any row, then press guess. The down and right arrow keys move to the next row, and the up and left arrow keys move to the previous one.</li>
       <li>Green means the right answer in the right spot, and it locks. Yellow means it belongs in the top 10 but in a different spot. Grey means it is not in the top 10.</li>
       <li>Every guess that doesn't finish the ladder costs one life. You have five.</li>
+      <li>Under the list there is an optional box for checking one extra guess. When you press guess, it turns yellow if that answer is in the top 10 and grey if it isn't. It doesn't count toward finishing the ladder, and you can swap its text with any row.</li>
       <li>The category title starts mostly hidden, with just its first word shown. Each time you lose a life, more of it is revealed, and the full title appears when the round ends.</li>
       <li>To move an answer, drag its row by the number, or by any empty part of the row, onto another row to swap them. The colour travels with the answer. Typing in a row clears its colour, since the new text hasn't been graded yet. On a keyboard, hold Alt and press the up or down arrow while typing in a row.</li>
       <li>Solve the daily to earn 1 point plus your current streak. Missing the daily resets your streak. When you finish the daily you move on to free play, and the next daily arrives tomorrow.</li>
@@ -747,8 +758,21 @@
     }
   }
 
-  function moveFocus(from, step) {
+  const EXTRA_POSITION = 10;
+
+  function extraInput() {
+    return document.querySelector("#extra-box input");
+  }
+
+  function focusTargets(includeExtra) {
     const inputs = currentInputs();
+    const extra = extraInput();
+    if (includeExtra && extra) inputs.push(extra);
+    return inputs;
+  }
+
+  function moveFocus(from, step, includeExtra) {
+    const inputs = focusTargets(includeExtra);
     for (let i = from + step; i >= 0 && i < inputs.length; i += step) {
       if (!inputs[i].disabled) {
         inputs[i].focus();
@@ -757,6 +781,85 @@
       }
     }
     return false;
+  }
+
+  function swapPartner(row, position, step) {
+    const rows = Array.from(ladder.querySelectorAll(".slot"));
+    const extraRow = document.querySelector("#extra-box .slot");
+    if (extraRow) rows.push(extraRow);
+    const partner = rows[position + step];
+    if (partner && row.classList.contains("movable") && partner.classList.contains("movable")) return partner;
+    return null;
+  }
+
+  function attachBehavior(row, input, position, movable) {
+    if (movable) {
+      row.classList.add("movable");
+      row.addEventListener("pointerdown", (event) => beginDrag(event, row));
+      row.addEventListener("pointermove", moveDrag);
+      row.addEventListener("pointerup", endDrag);
+      row.addEventListener("pointercancel", cleanupDrag);
+      input.addEventListener("input", () => row.classList.remove("yellow", "grey", "flip"));
+    }
+    input.addEventListener("keydown", (event) => {
+      if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        event.preventDefault();
+        const partner = swapPartner(row, position, event.key === "ArrowUp" ? -1 : 1);
+        if (partner) {
+          swapRows(row, partner);
+          partner.querySelector("input").focus();
+        }
+        return;
+      }
+      const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing;
+      if (plain && ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(event.key)) {
+        const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+        if (moveFocus(position, step, true)) event.preventDefault();
+        return;
+      }
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      if (position === EXTRA_POSITION || !moveFocus(position, 1, false)) submitGuess();
+    });
+  }
+
+  function makeInput(placeholder, label) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = 40;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("autocapitalize", "none");
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute("enterkeyhint", "next");
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", label);
+    return input;
+  }
+
+  function renderExtra(state, playing, animate) {
+    const wrap = document.getElementById("extra-wrap");
+    const box = document.getElementById("extra-box");
+    box.replaceChildren();
+    wrap.hidden = !playing;
+    if (!playing) return;
+
+    const extra = state.extra || { value: "", mark: "empty" };
+    const row = el("div", "slot extra-slot");
+    if (extra.mark !== "empty") row.classList.add(extra.mark);
+    if (animate && extra.mark !== "empty") {
+      row.classList.add("flip");
+      row.style.animationDelay = "1s";
+    }
+    row.appendChild(el("div", "rank", "+"));
+
+    const field = el("div", "field");
+    const input = makeInput("optional: check a guess here", "Optional box to check whether a guess is in the top 10");
+    input.value = extra.value;
+    attachBehavior(row, input, EXTRA_POSITION, true);
+    field.appendChild(input);
+    row.appendChild(field);
+    box.appendChild(row);
   }
 
   function renderLadder(slots, playing, animate) {
@@ -772,47 +875,11 @@
       li.appendChild(el("div", "rank", String(slot.rank)));
 
       const field = el("div", "field");
-      const input = document.createElement("input");
-      input.type = "text";
-      input.maxLength = 40;
-      input.autocomplete = "off";
-      input.spellcheck = false;
-      input.setAttribute("autocapitalize", "none");
-      input.setAttribute("autocorrect", "off");
-      input.setAttribute("enterkeyhint", "next");
-      input.placeholder = "guess for #" + slot.rank;
-      input.setAttribute("aria-label", "Guess for rank " + slot.rank);
+      const input = makeInput("guess for #" + slot.rank, "Guess for rank " + slot.rank);
       const locked = slot.mark === "green" || slot.mark === "missed";
       input.value = locked ? slot.name : slot.value;
       input.disabled = locked || !playing;
-      if (!locked && playing) {
-        li.classList.add("movable");
-        li.addEventListener("pointerdown", (event) => beginDrag(event, li));
-        li.addEventListener("pointermove", moveDrag);
-        li.addEventListener("pointerup", endDrag);
-        li.addEventListener("pointercancel", cleanupDrag);
-        input.addEventListener("input", () => li.classList.remove("yellow", "grey", "flip"));
-      }
-      input.addEventListener("keydown", (event) => {
-        if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
-          event.preventDefault();
-          const neighbor = event.key === "ArrowUp" ? li.previousElementSibling : li.nextElementSibling;
-          if (neighbor && li.classList.contains("movable") && neighbor.classList.contains("movable")) {
-            swapRows(li, neighbor);
-            neighbor.querySelector("input").focus();
-          }
-          return;
-        }
-        const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing;
-        if (plain && ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(event.key)) {
-          const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
-          if (moveFocus(index, step)) event.preventDefault();
-          return;
-        }
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        if (!moveFocus(index, 1)) submitGuess();
-      });
+      attachBehavior(li, input, index, !locked && playing);
       field.appendChild(input);
       if (slot.detail) field.appendChild(el("div", "detail", slot.detail));
       li.appendChild(field);
@@ -976,6 +1043,7 @@
     renderScore(state);
     renderLives(state.lives);
     renderLadder(state.slots, playing, animate);
+    renderExtra(state, playing, animate);
 
     submitBtn.disabled = !playing;
     dragHint.hidden = !playing;
@@ -1020,8 +1088,17 @@
     submitBtn.disabled = true;
     try {
       const guesses = currentInputs().map((input) => input.value.trim());
-      const data = await api("/api/guess", { guesses });
+      const extraBox = extraInput();
+      const extraText = extraBox ? extraBox.value.trim() : "";
+      const data = await api("/api/guess", { guesses, extra: extraText });
       renderState(data.state, data.result !== "empty" && data.result !== "invalid" && data.result !== "over");
+      if (data.result === "empty" || data.result === "invalid" || data.result === "over") {
+        const restored = extraInput();
+        if (restored && restored.value !== extraText) {
+          restored.value = extraText;
+          restored.closest(".slot").classList.remove("yellow", "grey", "flip");
+        }
+      }
       setMessage(data.message, data.result);
       if (data.result === "graded" || data.result === "lost") {
         card.classList.remove("shake");
