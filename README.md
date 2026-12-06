@@ -14,7 +14,7 @@ A daily ranking puzzle. Every day there is a new Top-10 list, such as the larges
 - Every guess that doesn't finish the ladder costs one of your 5 lives. Solve all 10 rows to win.
 - Below the list there is an optional check box for one extra guess. When you press **guess**, it turns yellow if that answer is in the top 10 and grey if it isn't. It doesn't count toward finishing the ladder, and you can swap its text with any row.
 - The category title starts mostly hidden, showing "Top 10", the ordering word after it (like "Largest" or "Most") and about a third of the next word. Each time you lose a life, more of the title is revealed, so you can't just search for it. The full title appears when the round ends.
-- To move an answer, drag its row by the number (or any empty part of the row) onto another row to swap them. The colour travels with the answer, and typing in a row clears its colour. On a keyboard, hold Alt and press the up or down arrow while typing in a row.
+- To move an answer, drag its row by the number (or any empty part of the row) onto another row to swap them. The colour travels with the answer, and typing in a row clears its colour. On a keyboard, hold Alt (Option on a Mac) and press an arrow key while typing in a row: up or left swaps with the row above, down or right swaps with the row below.
 - Small typos are forgiven, and common alternative names work too ("USA", "Everest", "Bombay").
 
 ## Keyboard shortcuts
@@ -26,8 +26,8 @@ These work while your cursor is in one of the answer boxes.
 | Down arrow or Right arrow | Moves to the next row and selects its text, so you can type over it. On the 10th row it moves to the check box. |
 | Up arrow or Left arrow | Moves to the previous row and selects its text. From the check box it moves to the 10th row. |
 | Enter | Moves to the next row. On the 10th row, or in the check box, it submits your guess. |
-| Alt + Up arrow | Swaps the current row with the row above it. In the check box it swaps with the 10th row. |
-| Alt + Down arrow | Swaps the current row with the row below it. On the 10th row it swaps with the check box. |
+| Alt or Option + Up arrow, or + Left arrow | Swaps the current row with the row above it. In the check box it swaps with the 10th row. |
+| Alt or Option + Down arrow, or + Right arrow | Swaps the current row with the row below it. On the 10th row it swaps with the check box. |
 | Shift, Ctrl or Cmd + an arrow | Left alone, so selecting text and jumping by word work as usual. |
 | Tab and Shift + Tab | Move between boxes and buttons, as in any web page. |
 
