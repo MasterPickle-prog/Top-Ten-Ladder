@@ -344,6 +344,12 @@ def now():
     return datetime.now()
 
 
+def grade_extra(category_id, text):
+    if not normalize(text):
+        return "empty"
+    return "yellow" if match_guess(category_id, text) is not None else "grey"
+
+
 def today():
     local = now().date()
     floor = g.get("date_floor") if has_request_context() else None
@@ -403,6 +409,12 @@ def parse_title(title):
     return prefix, tokens
 
 
+def third_of(count):
+    if count <= 0:
+        return 0
+    return min(count, max(1, int(count / 3 + 0.5)))
+
+
 def masked_title(title, lives_lost, status):
     if status != "playing":
         return title
@@ -410,15 +422,20 @@ def masked_title(title, lives_lost, status):
     prefix, tokens = parse_title(title)
     plain = [token for token, in_parentheses in tokens if not in_parentheses]
     has_parentheses = any(in_parentheses for token, in_parentheses in tokens)
+    counts = [sum(1 for ch in token if ch.isalnum()) for token in plain]
     shown = []
 
-    if len(plain) == TITLE_WORD_MODE_COUNT:
+    if len(plain) == TITLE_WORD_MODE_COUNT and lives_lost > 0:
         shown = plain[: 1 + lives_lost]
     else:
-        counts = [sum(1 for ch in token if ch.isalnum()) for token in plain]
         total = sum(counts)
         first = counts[0] if counts else 0
-        remaining = first + (total - first) * lives_lost // MAX_LIVES
+        second = third_of(counts[1]) if len(counts) > 1 else 0
+        start = first + second
+        if len(plain) == TITLE_WORD_MODE_COUNT:
+            remaining = start
+        else:
+            remaining = start + (total - start) * lives_lost // MAX_LIVES
         for token, count in zip(plain, counts):
             if count <= remaining:
                 shown.append(token)
@@ -450,6 +467,8 @@ def new_game(category_id):
         "marks": ["empty"] * BOARD_SIZE,
         "lives": MAX_LIVES,
         "status": "playing",
+        "extra_value": "",
+        "extra_mark": "empty",
     }
 
 
@@ -583,6 +602,7 @@ def public_state(show_daily_result=False):
         "greens": game["marks"].count("green"),
         "attempts": MAX_LIVES - game["lives"],
         "history": game.get("history", []),
+        "extra": {"value": game.get("extra_value", ""), "mark": game.get("extra_mark", "empty")},
         "daily": {
             "number": day_number(current) + 1,
             "label": date_label(current),
@@ -663,6 +683,7 @@ def api_guess():
         return jsonify(result="invalid", message="Expected 10 guess boxes.", state=public_state()), 400
 
     guesses = [str(item or "").strip()[:MAX_GUESS_LENGTH] for item in raw]
+    extra = str(payload.get("extra") or "").strip()[:MAX_GUESS_LENGTH]
     previous_marks = list(game["marks"])
 
     has_new_input = any(
@@ -674,6 +695,8 @@ def api_guess():
     marks = grade_board(game["category_id"], guesses, previous_marks)
     game["values"] = guesses
     game["marks"] = marks
+    game["extra_value"] = extra
+    game["extra_mark"] = grade_extra(game["category_id"], extra)
     game["history"] = list(game.get("history", [])) + ["".join(MARK_CODES[mark] for mark in marks)]
 
     greens = marks.count("green")
