@@ -466,7 +466,7 @@
       <li>Every guess that doesn't finish the ladder costs one life. You have five.</li>
       <li>Under the list there is an optional box for checking one extra guess. When you press guess, it turns yellow if that answer is in the top 10 and grey if it isn't. It doesn't count toward finishing the ladder, and you can swap its text with any row.</li>
       <li>The category title starts mostly hidden, with just its first word shown. Each time you lose a life, more of it is revealed, and the full title appears when the round ends.</li>
-      <li>To move an answer, drag its row by the number, or by any empty part of the row, onto another row to swap them. The colour travels with the answer. Typing in a row clears its colour, since the new text hasn't been graded yet. On a keyboard, hold Alt and press the up or down arrow while typing in a row.</li>
+      <li>To move an answer, drag its row by the number, or by any empty part of the row, onto another row to swap them. The colour travels with the answer. Typing in a row clears its colour, since the new text hasn't been graded yet. On a keyboard, hold Alt (Option on a Mac) and press an arrow key while typing in a row: up or left swaps with the row above, down or right swaps with the row below.</li>
       <li>Solve the daily to earn 1 point plus your current streak. Missing the daily resets your streak. When you finish the daily you move on to free play, and the next daily arrives tomorrow.</li>
     </ul>
   </details>
@@ -802,9 +802,9 @@
       input.addEventListener("input", () => row.classList.remove("yellow", "grey", "flip"));
     }
     input.addEventListener("keydown", (event) => {
-      if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      if (event.altKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
         event.preventDefault();
-        const partner = swapPartner(row, position, event.key === "ArrowUp" ? -1 : 1);
+        const partner = swapPartner(row, position, event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1);
         if (partner) {
           swapRows(row, partner);
           partner.querySelector("input").focus();
