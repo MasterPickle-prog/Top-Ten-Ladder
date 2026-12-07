@@ -255,6 +255,20 @@
   .rules summary:focus-visible { outline: 2px dashed var(--chalk); outline-offset: 3px; }
   .rules ul { margin: 10px 0 0; padding-left: 1.2em; max-width: 60ch; }
   .rules li { margin-bottom: 8px; }
+  .account { margin-top: 28px; padding: 22px 22px 24px; background: var(--sheet); border: var(--line); }
+  .account[hidden], .account [hidden] { display: none; }
+  .account h2 { font-size: 1.3rem; letter-spacing: -0.03em; margin-bottom: 12px; }
+  .account p { font-size: 0.85rem; color: var(--dim); max-width: 64ch; margin-bottom: 16px; }
+  .account-small { font-size: 0.74rem; margin: 16px 0 0; }
+  .account-hint { color: var(--leaf); }
+  .account-form { display: flex; flex-wrap: wrap; gap: 12px; max-width: 520px; }
+  .account-form input { flex: 1 1 240px; min-width: 0; padding: 13px 14px; font-size: 1rem; background: var(--cell); border: var(--line); color: var(--chalk); outline: 0; }
+  .account-form input:focus { border-color: var(--mint); }
+  .account-form input::placeholder { color: var(--faint); }
+  .account .account-message { min-height: 1.4em; margin: 14px 0 0; font-size: 0.85rem; }
+  .account-message.ok { color: var(--leaf); }
+  .account-message.bad { color: var(--coral); }
+  .account-message a { color: var(--chalk); word-break: break-all; }
   noscript p { margin-top: 16px; color: var(--coral); }
   .block { border-top: var(--line); }
   .cells { display: grid; grid-template-columns: repeat(4, 1fr); }
@@ -471,6 +485,23 @@
     </ul>
   </details>
 
+  <div class="account" id="account" hidden>
+    <h2>Save your progress</h2>
+    <div id="account-out">
+      <p>Optional. Enter your email and we'll send you a sign-in link, with no password. Open it to save your streak and points to your email, so you can pick them up in another browser or after clearing your cookies. Already signed up? Enter the same email to restore your progress in this browser.</p>
+      <form class="account-form" id="account-form" novalidate>
+        <input type="email" id="account-email" placeholder="you@example.com" autocomplete="email" maxlength="254" aria-label="Email address">
+        <button type="submit" class="btn" id="account-submit">email me a link</button>
+      </form>
+      <p class="account-small">You don't need to sign up to play. Your progress is also kept in a cookie in this browser, even after you sign up, so you never have to sign in again just to play. We don't store your email address, only a scrambled copy plus a shortened version like m***@gmail.com to show which account you're signed in with.</p>
+    </div>
+    <div id="account-in" hidden>
+      <p>Signed in as <span class="account-hint" id="account-hint"></span>. Your streak and points are saved to your email, and this browser stays signed in.</p>
+      <button type="button" class="btn secondary" id="account-signout">sign out</button>
+    </div>
+    <p class="account-message" id="account-message"></p>
+  </div>
+
   <noscript><p>This game needs JavaScript to run.</p></noscript>
 </div>
 
@@ -484,6 +515,10 @@
   const shareBtn = document.getElementById("share");
   const dragHint = document.getElementById("drag-hint");
   const revealNote = document.getElementById("reveal-note");
+  const accountForm = document.getElementById("account-form");
+  const accountEmail = document.getElementById("account-email");
+  const accountSubmit = document.getElementById("account-submit");
+  const accountMessage = document.getElementById("account-message");
   const message = document.getElementById("message");
   const banner = document.getElementById("banner");
   const nextBtn = document.getElementById("next");
@@ -1031,6 +1066,26 @@
     return lines.concat(rows).join("\n");
   }
 
+  function setAccountMessage(text, kind, link) {
+    accountMessage.className = "account-message " + (kind || "");
+    accountMessage.textContent = text;
+    if (link) {
+      accountMessage.appendChild(document.createElement("br"));
+      const anchor = document.createElement("a");
+      anchor.href = link;
+      anchor.textContent = link;
+      accountMessage.appendChild(anchor);
+    }
+  }
+
+  function renderAccount(state) {
+    const info = state.account || { signed_in: false, hint: null, email_enabled: false };
+    document.getElementById("account").hidden = !info.email_enabled;
+    document.getElementById("account-out").hidden = info.signed_in;
+    document.getElementById("account-in").hidden = !info.signed_in;
+    document.getElementById("account-hint").textContent = info.hint || "";
+  }
+
   function renderState(state, animate) {
     cleanupDrag();
     clearTimeout(ladderTimer);
@@ -1044,6 +1099,7 @@
     renderLives(state.lives);
     renderLadder(state.slots, playing, animate);
     renderExtra(state, playing, animate);
+    renderAccount(state);
 
     submitBtn.disabled = !playing;
     dragHint.hidden = !playing;
@@ -1161,6 +1217,33 @@
 
   ["contextmenu", "selectstart", "dragstart"].forEach((name) => {
     document.getElementById("title").addEventListener(name, (event) => event.preventDefault());
+  });
+
+  accountForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = accountEmail.value.trim();
+    if (!email) {
+      setAccountMessage("Enter your email address.", "bad");
+      return;
+    }
+    accountSubmit.disabled = true;
+    setAccountMessage("Sending...", "");
+    try {
+      const data = await api("/api/email/start", { email });
+      const sent = data.result === "sent";
+      setAccountMessage(data.message || "Something went wrong. Please try again.", sent ? "ok" : "bad", data.dev_link);
+      if (sent) accountEmail.value = "";
+    } catch (error) {
+      setAccountMessage("Something went wrong. Please try again.", "bad");
+    } finally {
+      accountSubmit.disabled = false;
+    }
+  });
+
+  document.getElementById("account-signout").addEventListener("click", async () => {
+    const data = await api("/api/email/signout", {});
+    renderState(data.state, false);
+    setAccountMessage(data.message, "ok");
   });
 
   setInterval(tickCountdown, 1000);
