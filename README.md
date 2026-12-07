@@ -51,13 +51,20 @@ There are 30 categories, shuffled so none repeats within any 30-day stretch.
 
 ## Privacy
 
-There are no accounts. Your streak, points and daily progress are tied to a random ID stored in a cookie in your browser, and no IP addresses are used or stored. Your browser's time zone is used to decide when your day starts. This means each browser is its own player: a phone and a laptop on the same Wi-Fi are separate, and clearing your cookies, using private browsing, or switching to another browser or device starts you fresh.
+You can play without an account. Your streak, points and daily progress are tied to a random ID stored in a cookie in your browser, and no IP addresses are stored. Your browser's time zone is used to decide when your day starts.
+
+Without an account, each browser is its own player: a phone and a laptop on the same Wi-Fi are separate, and clearing your cookies, using private browsing, or switching to another browser or device starts you fresh.
+
+You can also sign up with just your email address, with no password. We email you a one-time sign-in link that works for 30 minutes. Opening it saves your streak and points to your email, so you can restore them in another browser or after clearing your cookies by requesting a link for the same address. Your browser keeps its cookie ID even after you sign up, so you can keep playing without signing in again.
+
+We don't store your email address. We keep only a scrambled copy of it, plus a shortened version such as m***@gmail.com to show which account you're signed in with. To limit abuse, sign-in requests are counted per email address, browser and network address for up to an hour, using scrambled values that are deleted automatically.
 
 ## Project layout
 
     app.py               game logic, daily schedule, scoring and storage
     categories.py        all Top-10 lists
     templates/index.html the whole front end (HTML, CSS and JavaScript)
+    templates/verify.html the page the emailed sign-in link opens
     favicons/            favicon and app icons
     requirements.txt     Python dependencies
 
