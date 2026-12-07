@@ -6,11 +6,14 @@ import os
 import random
 import re
 import secrets
+import smtplib
 import sqlite3
+import time
 import unicodedata
 import urllib.request
 from contextlib import closing
 from datetime import date, datetime, timedelta
+from email.message import EmailMessage
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
@@ -49,6 +52,18 @@ MARK_CODES = {"green": "g", "yellow": "y", "grey": "n", "empty": "e"}
 FUZZY_CUTOFF = 0.8
 MAX_GUESS_LENGTH = 40
 LAUNCH_DATE = date(2026, 11, 29)
+
+
+SMTP_HOST = os.environ.get("SMTP_HOST")
+SMTP_PORT = int(os.environ.get("SMTP_PORT") or "587")
+SMTP_USER = os.environ.get("SMTP_USER")
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD")
+MAIL_FROM = os.environ.get("MAIL_FROM") or SMTP_USER
+SMTP_SSL = os.environ.get("SMTP_SSL") == "1" or SMTP_PORT == 465
+EMAIL_CONFIGURED = bool(SMTP_HOST and MAIL_FROM)
+TOKEN_TTL_SECONDS = 30 * 60
+KV_PREFIX = "ladder:kv:"
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def load_secret_key():
@@ -110,6 +125,12 @@ def init_db():
             "bucket TEXT NOT NULL, "
             "count INTEGER NOT NULL DEFAULT 0, "
             "PRIMARY KEY (day, bucket))"
+        )
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS kv ("
+            "key TEXT PRIMARY KEY, "
+            "value TEXT NOT NULL, "
+            "expires REAL NOT NULL)"
         )
         conn.commit()
 
@@ -248,6 +269,210 @@ def build_distribution(record):
         "total": total,
         "percent": round(cumulative * 100 / total, 1),
     }
+
+
+def kv_set(key, value, ttl):
+    if USE_REDIS:
+        redis_command("SET", KV_PREFIX + key, value, "EX", ttl)
+        return
+    now_seconds = time.time()
+    with closing(connect()) as conn:
+        conn.execute("DELETE FROM kv WHERE expires < ?", (now_seconds,))
+        conn.execute(
+            "INSERT INTO kv (key, value, expires) VALUES (?, ?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires = excluded.expires",
+            (key, value, now_seconds + ttl),
+        )
+        conn.commit()
+
+
+def kv_get(key):
+    if USE_REDIS:
+        return redis_command("GET", KV_PREFIX + key)
+    with closing(connect()) as conn:
+        row = conn.execute("SELECT value, expires FROM kv WHERE key = ?", (key,)).fetchone()
+    if row and row["expires"] > time.time():
+        return row["value"]
+    return None
+
+
+def kv_take(key):
+    if USE_REDIS:
+        return redis_command("GETDEL", KV_PREFIX + key)
+    with closing(connect()) as conn:
+        row = conn.execute("SELECT value, expires FROM kv WHERE key = ?", (key,)).fetchone()
+        conn.execute("DELETE FROM kv WHERE key = ?", (key,))
+        conn.commit()
+    if row and row["expires"] > time.time():
+        return row["value"]
+    return None
+
+
+def kv_incr(key, ttl):
+    if USE_REDIS:
+        redis_command("SET", KV_PREFIX + key, "0", "EX", ttl, "NX")
+        return int(redis_command("INCR", KV_PREFIX + key))
+    now_seconds = time.time()
+    with closing(connect()) as conn:
+        row = conn.execute("SELECT value, expires FROM kv WHERE key = ?", (key,)).fetchone()
+        if row and row["expires"] > now_seconds:
+            count = int(row["value"]) + 1
+            expires = row["expires"]
+        else:
+            count = 1
+            expires = now_seconds + ttl
+        conn.execute(
+            "INSERT INTO kv (key, value, expires) VALUES (?, ?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires = excluded.expires",
+            (key, str(count), expires),
+        )
+        conn.commit()
+    return count
+
+
+def email_enabled():
+    return EMAIL_CONFIGURED or not ON_VERCEL
+
+
+def normalize_email(raw):
+    email = str(raw or "").strip().lower()
+    if len(email) > 254 or not EMAIL_PATTERN.match(email):
+        return None
+    return email
+
+
+def email_hash(email):
+    return hmac.new(app.secret_key.encode("utf-8"), ("email:" + email).encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def mask_email(email):
+    local, _, domain = email.partition("@")
+    return local[:1] + "***@" + domain
+
+
+def link_base_url():
+    configured = os.environ.get("SITE_URL")
+    if configured:
+        return configured.rstrip("/") + "/"
+    production = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")
+    if production:
+        return "https://" + production.rstrip("/") + "/"
+    if not ON_VERCEL:
+        return request.url_root
+    return None
+
+
+def rate_limit_ip_hash():
+    trusted = ON_VERCEL or TRUST_PROXY or bool(request.headers.get("X-Vercel-Id"))
+    raw = ""
+    if trusted:
+        raw = (request.headers.get("X-Vercel-Forwarded-For") or request.headers.get("X-Real-Ip") or "").split(",")[0].strip()
+        if not raw:
+            chain = request.headers.get("X-Forwarded-For", "")
+            raw = chain.split(",")[-1].strip() if chain else ""
+    if not raw:
+        raw = request.remote_addr or ""
+    if not raw:
+        return None
+    return hmac.new(app.secret_key.encode("utf-8"), ("ip:" + raw).encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def over_limit(name, limit, ttl):
+    return kv_incr("rl:" + name, ttl) > limit
+
+
+def send_email(to_address, subject, body):
+    message = EmailMessage()
+    message["From"] = MAIL_FROM
+    message["To"] = to_address
+    message["Subject"] = subject
+    message.set_content(body)
+    if SMTP_SSL:
+        server = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10)
+    else:
+        server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10)
+    with server:
+        if not SMTP_SSL:
+            server.starttls()
+        if SMTP_USER:
+            server.login(SMTP_USER, SMTP_PASSWORD or "")
+        server.send_message(message)
+
+
+def token_key(token):
+    return "token:" + hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def create_token(hashed_email, hint):
+    token = secrets.token_urlsafe(32)
+    kv_set(token_key(token), json.dumps({"email_hash": hashed_email, "hint": hint}), TOKEN_TTL_SECONDS)
+    return token
+
+
+def read_token(token, consume):
+    if not token or len(token) > 200:
+        return None
+    raw = kv_take(token_key(token)) if consume else kv_get(token_key(token))
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) and data.get("email_hash") else None
+
+
+def parse_game(raw):
+    if not raw:
+        return None
+    try:
+        game = json.loads(raw)
+    except ValueError:
+        return None
+    return game if isinstance(game, dict) else None
+
+
+def daily_progress(game):
+    if not game:
+        return (-1, 0)
+    finished = 1 if game.get("status") != "playing" else 0
+    return (finished, MAX_LIVES - game.get("lives", MAX_LIVES))
+
+
+def merge_records(account, anon):
+    merged = {
+        "points": account["points"] + anon["points"],
+        "best_streak": max(account["best_streak"], anon["best_streak"]),
+        "streak": account["streak"],
+        "last_win_date": account["last_win_date"],
+        "daily_date": account["daily_date"],
+        "game": parse_game(account["daily_game"]),
+    }
+    account_last = account["last_win_date"] or ""
+    anon_last = anon["last_win_date"] or ""
+    if anon_last > account_last or (anon_last == account_last and anon["streak"] > account["streak"]):
+        merged["streak"] = anon["streak"]
+        merged["last_win_date"] = anon["last_win_date"]
+    account_date = account["daily_date"] or ""
+    anon_date = anon["daily_date"] or ""
+    anon_game = parse_game(anon["daily_game"])
+    if anon_date > account_date or (anon_date == account_date and anon_date and daily_progress(anon_game) > daily_progress(merged["game"])):
+        merged["daily_date"] = anon["daily_date"]
+        merged["game"] = anon_game
+    return merged
+
+
+def link_browser(hashed_email, hint):
+    browser_key = player_key()
+    account_key = "acct_" + hashed_email
+    if session.get("acct") != account_key:
+        if not session.get("acct"):
+            merged = merge_records(fetch_player(account_key), fetch_player(browser_key))
+            merged["player_key"] = account_key
+            save_player(merged)
+        session["acct"] = account_key
+    session["acct_hint"] = hint
+    session.permanent = True
 
 
 def normalize(text):
@@ -474,7 +699,8 @@ def new_game(category_id):
 
 def current_player():
     if "player" not in g:
-        key = player_key()
+        browser_key = player_key()
+        key = session.get("acct") or browser_key
         record = fetch_player(key)
         known_dates = [date.fromisoformat(value) for value in (record["daily_date"], record["last_win_date"]) if value]
         g.date_floor = max(known_dates) if known_dates else None
@@ -616,6 +842,11 @@ def public_state(show_daily_result=False):
             "wins": saved_free.get("wins", 0),
         },
         "distribution": build_distribution(record) if (done and mode == "daily") else None,
+        "account": {
+            "signed_in": bool(session.get("acct")),
+            "hint": session.get("acct_hint") if session.get("acct") else None,
+            "email_enabled": email_enabled(),
+        },
         "stats": {
             "points": record["points"],
             "streak": streak,
@@ -645,7 +876,7 @@ def favicon():
 @app.get("/robots.txt")
 def robots():
     root = site_url().rstrip("/")
-    body = "User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: " + root + "/sitemap.xml\n"
+    body = "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: " + root + "/sitemap.xml\n"
     return Response(body, mimetype="text/plain")
 
 
@@ -659,6 +890,87 @@ def sitemap():
         "</urlset>\n"
     )
     return Response(body, mimetype="application/xml")
+
+
+SENT_MESSAGE = "If that address is valid, a sign-in link is on its way. It works once and expires in 30 minutes."
+
+
+@app.post("/api/email/start")
+def api_email_start():
+    session.permanent = True
+    if not email_enabled():
+        return jsonify(result="unavailable", message="Email sign-in isn't available right now."), 503
+    payload = request.get_json(silent=True) or {}
+    email = normalize_email(payload.get("email"))
+    if not email:
+        return jsonify(result="invalid", message="Enter a valid email address."), 400
+
+    hashed = email_hash(email)
+    ip_hash = rate_limit_ip_hash()
+    blocked = over_limit("email:" + hashed, 3, 3600)
+    blocked = over_limit("browser:" + player_key(), 6, 3600) or blocked
+    if ip_hash:
+        blocked = over_limit("ip:" + ip_hash, 15, 3600) or blocked
+    if blocked:
+        return jsonify(result="limited", message="Too many requests. Please try again later."), 429
+
+    base = link_base_url()
+    if base is None:
+        app.logger.error("SITE_URL is not set, so sign-in links cannot be built.")
+        return jsonify(result="unavailable", message="Email sign-in isn't available right now."), 503
+
+    token = create_token(hashed, mask_email(email))
+    link = base + "auth/verify?token=" + token
+    if EMAIL_CONFIGURED:
+        body = (
+            "Open this link to sign in to top-10 ladder and save your streak and points to this email:\n\n"
+            + link
+            + "\n\nThe link works once and expires in 30 minutes. If you didn't ask for it, you can ignore this email.\n"
+        )
+        try:
+            send_email(email, "Your top-10 ladder sign-in link", body)
+        except Exception:
+            app.logger.exception("Could not send the sign-in email.")
+            return jsonify(result="unavailable", message="Couldn't send the email right now. Please try again later."), 503
+        return jsonify(result="sent", message=SENT_MESSAGE)
+
+    print("Sign-in link (development only): " + link)
+    return jsonify(result="sent", message=SENT_MESSAGE, dev_link=link)
+
+
+def verify_page(status, hint="", token=""):
+    response = Response(render_template("verify.html", status=status, hint=hint, token=token))
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Robots-Tag"] = "noindex"
+    return response
+
+
+@app.get("/auth/verify")
+def auth_verify():
+    data = read_token(request.args.get("token", ""), consume=False)
+    if not data:
+        return verify_page("invalid")
+    return verify_page("confirm", hint=data.get("hint", ""), token=request.args.get("token", ""))
+
+
+@app.post("/auth/confirm")
+def auth_confirm():
+    data = read_token(request.form.get("token", ""), consume=True)
+    if not data:
+        return verify_page("invalid")
+    link_browser(data["email_hash"], data.get("hint", ""))
+    return verify_page("done", hint=data.get("hint", ""))
+
+
+@app.post("/api/email/signout")
+def api_email_signout():
+    session.pop("acct", None)
+    session.pop("acct_hint", None)
+    session["pid"] = secrets.token_urlsafe(24)
+    session.permanent = True
+    g.pop("player", None)
+    return jsonify(result="signed_out", message="Signed out of this browser.", state=public_state())
 
 
 @app.get("/api/state")
