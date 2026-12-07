@@ -64,7 +64,6 @@ We don't store your email address. We keep only a scrambled copy of it, plus a s
     app.py               game logic, daily schedule, scoring and storage
     categories.py        all Top-10 lists
     templates/index.html the whole front end (HTML, CSS and JavaScript)
-    templates/verify.html the page the emailed sign-in link opens
     favicons/            favicon and app icons
     requirements.txt     Python dependencies
 
