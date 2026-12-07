@@ -17,7 +17,7 @@ from email.message import EmailMessage
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from flask import Flask, Response, g, has_request_context, jsonify, render_template, request, send_from_directory, session
+from flask import Flask, Response, g, has_request_context, jsonify, render_template, render_template_string, request, send_from_directory, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from categories import CATEGORIES
@@ -938,8 +938,91 @@ def api_email_start():
     return jsonify(result="sent", message=SENT_MESSAGE, dev_link=link)
 
 
+VERIFY_PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#150c27">
+<title>top-10 ladder: sign in</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicons/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #150c27;
+    --sheet: #1d1236;
+    --chalk: #e4dcf2;
+    --dim: rgba(228, 220, 242, 0.6);
+    --navy: #1a0f2e;
+    --leaf: #62c785;
+    --coral: #ff8c7a;
+    --font: "Syne Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { font-synthesis: none; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 48px 16px;
+    background-color: var(--blue);
+    color: var(--chalk);
+    font-family: var(--font);
+    font-weight: 400;
+    line-height: 1.5;
+  }
+  main { width: 100%; max-width: 520px; background: var(--sheet); border: 1.5px solid var(--chalk); padding: 28px 26px 30px; }
+  h1 { margin: 0 0 18px; font-size: 1.8rem; font-weight: 400; letter-spacing: -0.04em; line-height: 1; }
+  p { margin: 0 0 16px; font-size: 0.92rem; }
+  p.small { font-size: 0.78rem; color: var(--dim); }
+  strong { font-weight: 400; color: var(--leaf); }
+  .bad { color: var(--coral); }
+  button, a.button {
+    display: inline-block;
+    padding: 14px 24px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    background: var(--chalk);
+    color: var(--navy);
+    border: 1.5px solid var(--chalk);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  button:hover, a.button:hover { background: var(--sheet); color: var(--chalk); }
+</style>
+</head>
+<body>
+<main>
+  <h1>top-10 ladder</h1>
+  {% if status == "confirm" %}
+  <p>Confirm that you want to sign in on this browser as <strong>{{ hint }}</strong>.</p>
+  <form method="post" action="/auth/confirm">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit">confirm sign-in</button>
+  </form>
+  <p class="small" style="margin-top: 18px;">Your streak and points will be saved to this email. If you didn't ask for this, close this page and nothing will happen.</p>
+  {% elif status == "done" %}
+  <p>You're signed in as <strong>{{ hint }}</strong>. Your streak and points are saved to your email, and this browser stays signed in.</p>
+  <a class="button" href="/">go to the game</a>
+  {% else %}
+  <p class="bad">This sign-in link is invalid or has expired. Links work once and last 30 minutes.</p>
+  <a class="button" href="/">back to the game</a>
+  {% endif %}
+</main>
+</body>
+</html>
+"""
+
+
 def verify_page(status, hint="", token=""):
-    response = Response(render_template("verify.html", status=status, hint=hint, token=token))
+    response = Response(render_template_string(VERIFY_PAGE, status=status, hint=hint, token=token))
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Robots-Tag"] = "noindex"
