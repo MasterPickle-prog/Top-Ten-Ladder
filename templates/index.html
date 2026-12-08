@@ -255,12 +255,9 @@
   .rules summary:focus-visible { outline: 2px dashed var(--chalk); outline-offset: 3px; }
   .rules ul { margin: 10px 0 0; padding-left: 1.2em; max-width: 60ch; }
   .rules li { margin-bottom: 8px; }
-  .account { margin-top: 28px; padding: 22px 22px 24px; background: var(--sheet); border: var(--line); }
+  .account-rules { margin-top: 14px; }
+  .account { margin-top: 10px; padding: 22px 22px 24px; background: var(--sheet); border: var(--line); }
   .account[hidden], .account [hidden] { display: none; }
-  .account-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-  .account h2 { font-size: 1.3rem; letter-spacing: -0.03em; margin: 0; overflow-wrap: anywhere; }
-  .account-body { margin-top: 14px; }
-  .btn.small { padding: 8px 14px; font-size: 0.8rem; flex: none; }
   .account p { font-size: 0.85rem; color: var(--dim); max-width: 64ch; margin-bottom: 16px; }
   .account-small { font-size: 0.74rem; margin: 16px 0 0; }
   .account-hint { color: var(--leaf); }
@@ -490,12 +487,9 @@
     </ul>
   </details>
 
-  <div class="account" id="account" hidden>
-    <div class="account-head">
-      <h2 id="account-title">Save your progress</h2>
-      <button type="button" class="btn secondary small" id="account-toggle" aria-expanded="true" aria-controls="account-body">hide</button>
-    </div>
-    <div class="account-body" id="account-body">
+  <details class="rules account-rules" id="account" hidden>
+    <summary id="account-summary">save your progress</summary>
+    <div class="account">
       <div id="account-out">
         <p>Optional. Enter your email and we'll send you a sign-in link, with no password. Open it to save your streak and points to your email, so you can pick them up in another browser or after clearing your cookies. Already signed up? Enter the same email in each new browser or device to restore your progress there, and open the emailed link in that same browser.</p>
         <form class="account-form" id="account-form" novalidate>
@@ -510,7 +504,7 @@
       </div>
       <p class="account-message" id="account-message"></p>
     </div>
-  </div>
+  </details>
 
   <noscript><p>This game needs JavaScript to run.</p></noscript>
 </div>
@@ -529,10 +523,9 @@
   const accountEmail = document.getElementById("account-email");
   const accountSubmit = document.getElementById("account-submit");
   const accountMessage = document.getElementById("account-message");
-  const accountToggle = document.getElementById("account-toggle");
-  const accountBody = document.getElementById("account-body");
+  const accountDetails = document.getElementById("account");
+  const accountSummary = document.getElementById("account-summary");
   const clearBtn = document.getElementById("clear-grey");
-  let accountOpen = true;
   let lastSignedIn = null;
   const message = document.getElementById("message");
   const banner = document.getElementById("banner");
@@ -1093,23 +1086,16 @@
     }
   }
 
-  function applyAccountOpen() {
-    accountBody.hidden = !accountOpen;
-    accountToggle.textContent = accountOpen ? "hide" : "show";
-    accountToggle.setAttribute("aria-expanded", accountOpen ? "true" : "false");
-  }
-
   function renderAccount(state) {
     const info = state.account || { signed_in: false, hint: null, email_enabled: false };
-    document.getElementById("account").hidden = !info.email_enabled;
+    accountDetails.hidden = !info.email_enabled;
     document.getElementById("account-out").hidden = info.signed_in;
     document.getElementById("account-in").hidden = !info.signed_in;
-    document.getElementById("account-title").textContent = info.signed_in ? "Signed in as " + (info.hint || "your email") : "Save your progress";
+    accountSummary.textContent = info.signed_in ? "signed in as " + (info.hint || "your email") : "save your progress";
     if (lastSignedIn !== info.signed_in) {
-      accountOpen = !info.signed_in;
+      accountDetails.open = !info.signed_in;
       lastSignedIn = info.signed_in;
     }
-    applyAccountOpen();
   }
 
   function greyRows() {
@@ -1253,11 +1239,6 @@
 
   ["contextmenu", "selectstart", "dragstart"].forEach((name) => {
     document.getElementById("title").addEventListener(name, (event) => event.preventDefault());
-  });
-
-  accountToggle.addEventListener("click", () => {
-    accountOpen = !accountOpen;
-    applyAccountOpen();
   });
 
   clearBtn.addEventListener("click", () => {
