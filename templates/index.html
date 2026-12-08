@@ -195,7 +195,7 @@
   .extra-box { border: 3px solid var(--chalk); background: var(--cell); perspective: 900px; }
   .drag-hint { margin: -10px 0 18px; font-size: 0.74rem; color: var(--dim); }
   .drag-hint[hidden] { display: none; }
-  .actions { display: flex; gap: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
   .btn {
     padding: 14px 24px;
     font-size: 0.95rem;
@@ -257,7 +257,10 @@
   .rules li { margin-bottom: 8px; }
   .account { margin-top: 28px; padding: 22px 22px 24px; background: var(--sheet); border: var(--line); }
   .account[hidden], .account [hidden] { display: none; }
-  .account h2 { font-size: 1.3rem; letter-spacing: -0.03em; margin-bottom: 12px; }
+  .account-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .account h2 { font-size: 1.3rem; letter-spacing: -0.03em; margin: 0; overflow-wrap: anywhere; }
+  .account-body { margin-top: 14px; }
+  .btn.small { padding: 8px 14px; font-size: 0.8rem; flex: none; }
   .account p { font-size: 0.85rem; color: var(--dim); max-width: 64ch; margin-bottom: 16px; }
   .account-small { font-size: 0.74rem; margin: 16px 0 0; }
   .account-hint { color: var(--leaf); }
@@ -444,7 +447,8 @@
 
       <div class="actions">
         <button type="button" id="submit" class="btn primary">guess</button>
-        <button type="button" id="skip" class="btn secondary" hidden>skip category</button>
+        <button type="button" id="clear-grey" class="btn secondary" disabled>clear grey</button>
+      <button type="button" id="skip" class="btn secondary" hidden>skip category</button>
       </div>
 
       <div id="message"></div>
@@ -478,6 +482,7 @@
       <li>Each of the 10 rows is a rank. Type an answer into any row, then press guess. The down and right arrow keys move to the next row, and the up and left arrow keys move to the previous one.</li>
       <li>Green means the right answer in the right spot, and it locks. Yellow means it belongs in the top 10 but in a different spot. Grey means it is not in the top 10.</li>
       <li>Every guess that doesn't finish the ladder costs one life. You have five.</li>
+      <li>The clear grey button empties every box that is currently grey, including the check box, so you can type fresh guesses without deleting text by hand.</li>
       <li>Under the list there is an optional box for checking one extra guess. When you press guess, it turns yellow if that answer is in the top 10 and grey if it isn't. It doesn't count toward finishing the ladder, and you can swap its text with any row.</li>
       <li>The category title starts mostly hidden, with just its first word shown. Each time you lose a life, more of it is revealed, and the full title appears when the round ends.</li>
       <li>To move an answer, drag its row by the number, or by any empty part of the row, onto another row to swap them. The colour travels with the answer. Typing in a row clears its colour, since the new text hasn't been graded yet. On a keyboard, hold Alt (Option on a Mac) and press an arrow key while typing in a row: up or left swaps with the row above, down or right swaps with the row below.</li>
@@ -486,20 +491,25 @@
   </details>
 
   <div class="account" id="account" hidden>
-    <h2>Save your progress</h2>
-    <div id="account-out">
-      <p>Optional. Enter your email and we'll send you a sign-in link, with no password. Open it to save your streak and points to your email, so you can pick them up in another browser or after clearing your cookies. Already signed up? Enter the same email to restore your progress in this browser.</p>
-      <form class="account-form" id="account-form" novalidate>
-        <input type="email" id="account-email" placeholder="you@example.com" autocomplete="email" maxlength="254" aria-label="Email address">
-        <button type="submit" class="btn" id="account-submit">email me a link</button>
-      </form>
-      <p class="account-small">You don't need to sign up to play. Your progress is also kept in a cookie in this browser, even after you sign up, so you never have to sign in again just to play. We don't store your email address, only a scrambled copy plus a shortened version like m***@gmail.com to show which account you're signed in with.</p>
+    <div class="account-head">
+      <h2 id="account-title">Save your progress</h2>
+      <button type="button" class="btn secondary small" id="account-toggle" aria-expanded="true" aria-controls="account-body">hide</button>
     </div>
-    <div id="account-in" hidden>
-      <p>Signed in as <span class="account-hint" id="account-hint"></span>. Your streak and points are saved to your email, and this browser stays signed in.</p>
-      <button type="button" class="btn secondary" id="account-signout">sign out</button>
+    <div class="account-body" id="account-body">
+      <div id="account-out">
+        <p>Optional. Enter your email and we'll send you a sign-in link, with no password. Open it to save your streak and points to your email, so you can pick them up in another browser or after clearing your cookies. Already signed up? Enter the same email in each new browser or device to restore your progress there, and open the emailed link in that same browser.</p>
+        <form class="account-form" id="account-form" novalidate>
+          <input type="email" id="account-email" placeholder="you@example.com" autocomplete="email" maxlength="254" aria-label="Email address">
+          <button type="submit" class="btn" id="account-submit">email me a link</button>
+        </form>
+        <p class="account-small">You don't need to sign up to play. Your progress is also kept in a cookie in this browser, even after you sign up, so you never have to sign in again just to play. We don't store your email address, only a scrambled copy plus a shortened version like m***@gmail.com to show which account you're signed in with.</p>
+      </div>
+      <div id="account-in" hidden>
+        <p>Your streak and points are saved to your email, and this browser stays signed in. To use them in another browser, enter the same email there and open the emailed link in that browser.</p>
+        <button type="button" class="btn secondary" id="account-signout">sign out</button>
+      </div>
+      <p class="account-message" id="account-message"></p>
     </div>
-    <p class="account-message" id="account-message"></p>
   </div>
 
   <noscript><p>This game needs JavaScript to run.</p></noscript>
@@ -519,6 +529,11 @@
   const accountEmail = document.getElementById("account-email");
   const accountSubmit = document.getElementById("account-submit");
   const accountMessage = document.getElementById("account-message");
+  const accountToggle = document.getElementById("account-toggle");
+  const accountBody = document.getElementById("account-body");
+  const clearBtn = document.getElementById("clear-grey");
+  let accountOpen = true;
+  let lastSignedIn = null;
   const message = document.getElementById("message");
   const banner = document.getElementById("banner");
   const nextBtn = document.getElementById("next");
@@ -1078,12 +1093,31 @@
     }
   }
 
+  function applyAccountOpen() {
+    accountBody.hidden = !accountOpen;
+    accountToggle.textContent = accountOpen ? "hide" : "show";
+    accountToggle.setAttribute("aria-expanded", accountOpen ? "true" : "false");
+  }
+
   function renderAccount(state) {
     const info = state.account || { signed_in: false, hint: null, email_enabled: false };
     document.getElementById("account").hidden = !info.email_enabled;
     document.getElementById("account-out").hidden = info.signed_in;
     document.getElementById("account-in").hidden = !info.signed_in;
-    document.getElementById("account-hint").textContent = info.hint || "";
+    document.getElementById("account-title").textContent = info.signed_in ? "Signed in as " + (info.hint || "your email") : "Save your progress";
+    if (lastSignedIn !== info.signed_in) {
+      accountOpen = !info.signed_in;
+      lastSignedIn = info.signed_in;
+    }
+    applyAccountOpen();
+  }
+
+  function greyRows() {
+    return Array.from(document.querySelectorAll("#ladder .slot.grey, #extra-box .slot.grey"));
+  }
+
+  function updateClearButton() {
+    clearBtn.disabled = greyRows().length === 0;
   }
 
   function renderState(state, animate) {
@@ -1103,6 +1137,8 @@
 
     submitBtn.disabled = !playing;
     dragHint.hidden = !playing;
+    clearBtn.hidden = !playing;
+    updateClearButton();
     revealNote.hidden = !playing;
     skipBtn.hidden = !(state.mode === "free" && playing);
     card.classList.toggle("won", state.status === "won");
@@ -1218,6 +1254,23 @@
   ["contextmenu", "selectstart", "dragstart"].forEach((name) => {
     document.getElementById("title").addEventListener(name, (event) => event.preventDefault());
   });
+
+  accountToggle.addEventListener("click", () => {
+    accountOpen = !accountOpen;
+    applyAccountOpen();
+  });
+
+  clearBtn.addEventListener("click", () => {
+    const rows = greyRows().filter((row) => row.classList.contains("movable"));
+    rows.forEach((row) => {
+      row.querySelector("input").value = "";
+      row.classList.remove("grey", "flip");
+    });
+    updateClearButton();
+    if (rows.length) rows[0].querySelector("input").focus();
+  });
+
+  new MutationObserver(updateClearButton).observe(card, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
 
   accountForm.addEventListener("submit", async (event) => {
     event.preventDefault();
