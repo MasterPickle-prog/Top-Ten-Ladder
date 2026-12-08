@@ -12,6 +12,7 @@ A daily ranking puzzle. Every day there is a new Top-10 list, such as the larges
   - **Yellow** means the answer is in the top 10, but in a different spot.
   - **Grey** means it is not in the top 10.
 - Every guess that doesn't finish the ladder costs one of your 5 lives. Solve all 10 rows to win.
+- The **clear grey** button empties every box that is currently grey, including the check box, so you can type fresh guesses without deleting text by hand.
 - Below the list there is an optional check box for one extra guess. When you press **guess**, it turns yellow if that answer is in the top 10 and grey if it isn't. It doesn't count toward finishing the ladder, and you can swap its text with any row.
 - The category title starts mostly hidden, showing "Top 10", the ordering word after it (like "Largest" or "Most") and about a third of the next word. Each time you lose a life, more of the title is revealed, so you can't just search for it. The full title appears when the round ends.
 - To move an answer, drag its row by the number (or any empty part of the row) onto another row to swap them. The colour travels with the answer, and typing in a row clears its colour. On a keyboard, hold Alt (Option on a Mac) and press an arrow key while typing in a row: up or left swaps with the row above, down or right swaps with the row below.
