@@ -925,7 +925,7 @@ def api_email_start():
         body = (
             "Open this link to sign in to top-10 ladder and save your streak and points to this email:\n\n"
             + link
-            + "\n\nThe link works once and expires in 30 minutes. If you didn't ask for it, you can ignore this email.\n"
+            + "\n\nOpen it in the browser where you want to be signed in. The link works once and expires in 30 minutes. If you didn't ask for it, you can ignore this email.\n"
         )
         try:
             send_email(email, "Your top-10 ladder sign-in link", body)
