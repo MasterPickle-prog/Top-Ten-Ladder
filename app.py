@@ -946,13 +946,27 @@ VERIFY_PAGE = """<!DOCTYPE html>
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#150c27">
-<title>top-10 ladder: sign in</title>
+<title>top-10 ladder: {% if status == "notfound" %}page not found{% elif status == "error" %}something went wrong{% else %}sign in{% endif %}</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicons/favicon.svg" type="image/svg+xml" sizes="any">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Syne+Mono&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/syne-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face {
+    font-family: "Syne Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/syne-mono-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+  @font-face {
+    font-family: "Syne Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/syne-mono-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
   :root {
     --blue: #150c27;
     --sheet: #1d1236;
@@ -1011,6 +1025,12 @@ VERIFY_PAGE = """<!DOCTYPE html>
   {% elif status == "done" %}
   <p>You're signed in as <strong>{{ hint }}</strong>. Your streak and points are saved to your email, and this browser stays signed in.</p>
   <a class="button" href="/">go to the game</a>
+  {% elif status == "notfound" %}
+  <p class="bad">That page doesn't exist.</p>
+  <a class="button" href="/">back to the game</a>
+  {% elif status == "error" %}
+  <p class="bad">Something went wrong on our side. Please try again in a moment.</p>
+  <a class="button" href="/">back to the game</a>
   {% else %}
   <p class="bad">This sign-in link is invalid or has expired. Links work once and last 30 minutes.</p>
   <a class="button" href="/">back to the game</a>
@@ -1027,6 +1047,58 @@ def verify_page(status, hint="", token=""):
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Robots-Tag"] = "noindex"
     return response
+
+
+@app.get("/fonts/<path:filename>")
+def fonts(filename):
+    response = send_from_directory(os.path.join(BASE_DIR, "fonts"), filename, max_age=31536000)
+    response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    data = {
+        "name": "top-10 ladder",
+        "short_name": "top-10",
+        "description": "A daily ranking puzzle. Fill in all 10 spots of a Top-10 list in the right order.",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#150c27",
+        "theme_color": "#150c27",
+        "icons": [
+            {"src": "/favicons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/favicons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+        ],
+    }
+    response = Response(json.dumps(data), mimetype="application/manifest+json")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
+def wants_json():
+    return request.path.startswith("/api/")
+
+
+@app.errorhandler(404)
+def handle_not_found(error):
+    if wants_json():
+        return jsonify(result="error", message="Not found."), 404
+    return verify_page("notfound"), 404
+
+
+@app.errorhandler(405)
+def handle_method_not_allowed(error):
+    if wants_json():
+        return jsonify(result="error", message="That action isn't allowed here."), 405
+    return verify_page("notfound"), 405
+
+
+@app.errorhandler(500)
+def handle_server_error(error):
+    if wants_json():
+        return jsonify(result="error", message="Something went wrong on our side. Please try again."), 500
+    return verify_page("error"), 500
 
 
 @app.get("/auth/verify")
