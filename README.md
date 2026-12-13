@@ -52,7 +52,7 @@ There are 30 categories, shuffled so none repeats within any 30-day stretch.
 
 ## Privacy
 
-You can play without an account. Your streak, points and daily progress are tied to a random ID stored in a cookie in your browser, and no IP addresses are stored. Your browser's time zone is used to decide when your day starts.
+You can play without an account. Your streak, points and daily progress are tied to a random ID stored in a cookie in your browser, and no IP addresses are stored. Your browser's time zone is used to decide when your day starts. The font is hosted on this site, so your browser doesn't contact Google Fonts.
 
 Without an account, each browser is its own player: a phone and a laptop on the same Wi-Fi are separate, and clearing your cookies, using private browsing, or switching to another browser or device starts you fresh.
 
@@ -65,7 +65,8 @@ We don't store your email address. We keep only a scrambled copy of it, plus a s
     app.py               game logic, daily schedule, scoring and storage
     categories.py        all Top-10 lists
     templates/index.html the whole front end (HTML, CSS and JavaScript)
-    favicons/            favicon and app icons
+    favicons/            favicon, app icons and the social preview image
+    fonts/               the Syne Mono font files and their license (SIL Open Font License)
     requirements.txt     Python dependencies
 
 All answers stay on the server. The page only receives an answer once a row is solved or the round ends.
